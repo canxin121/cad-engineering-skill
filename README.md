@@ -23,19 +23,17 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
 
 ## Full Benchmark Results (MUSE 106 Tasks)
 
-Evaluated across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort):
+Single-pass (`pass@1`) evaluation across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort):
 
 | Slice | Baseline Pass | With-Skill Pass | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **All Tasks (106)** | `70 / 106` (66.0%) | **`106 / 106` (100.0%, +34.0 pp)** | `140.3s → 103.9s` (**-25.9%**) | `597.7k → 471.5k` (**-21.1%**) | `2,872 → 2,486` (**-13.4%**) |
-| **Assemblies (69)** | `40 / 69` (58.0%) | **`69 / 69` (100.0%, +42.0 pp)** | `152.1s → 115.2s` (**-24.3%**) | `620.7k → 501.8k` (**-19.2%**) | `3,484 → 2,968` (**-14.8%**) |
-| **Single Parts (37)** | `30 / 37` (81.1%) | **`37 / 37` (100.0%, +18.9 pp)** | `118.3s → 82.8s` (**-30.0%**) | `554.7k → 415.1k` (**-25.2%**) | `1,731 → 1,589` (**-8.2%**) |
-| **Hard Assemblies ≥10p (21)** | `7 / 21` (33.3%) | **`21 / 21` (100.0%, +66.7 pp)** | `168.7s → 138.6s` (**-17.8%**) | `666.7k → 630.8k` (**-5.4%**) | `4,212 → 3,496` (**-17.0%**) |
-| **Holdout Split (96)** | `65 / 96` (67.7%) | **`96 / 96` (100.0%, +32.3 pp)** | `137.1s → 102.9s` (**-24.9%**) | `592.7k → 468.6k` (**-21.0%**) | `2,867 → 2,451` (**-14.5%**) |
+| **All Tasks (106)** | `70 / 106` (66.0%) | **`91 / 106` (85.8%, +19.8 pp)** | `140.3s → 93.3s` (**-33.5%**) | `597.7k → 486.4k` (**-18.6%**) | `2,872 → 2,564` (**-10.7%**) |
+| **Assemblies (69)** | `40 / 69` (58.0%) | **`57 / 69` (82.6%, +24.6 pp)** | `152.1s → 104.5s` (**-31.3%**) | `620.7k → 499.6k` (**-19.5%**) | `3,484 → 3,044` (**-12.6%**) |
+| **Single Parts (37)** | `30 / 37` (81.1%) | **`34 / 37` (91.9%, +10.8 pp)** | `118.3s → 72.4s` (**-38.8%**) | `554.7k → 461.8k` (**-16.7%**) | `1,731 → 1,670` (**-3.5%**) |
+| **Hard Assemblies ≥10p (21)** | `7 / 21` (33.3%) | **`14 / 21` (66.7%, +33.4 pp)** | `168.7s → 125.7s` (**-25.5%**) | `666.7k → 494.3k` (**-25.9%**) | `4,212 → 3,248` (**-22.9%**) |
+| **Holdout Split (96)** | `65 / 96` (67.7%) | **`83 / 96` (86.5%, +18.8 pp)** | `137.1s → 92.5s` (**-32.5%**) | `592.7k → 483.4k` (**-18.4%**) | `2,867 → 2,497` (**-12.9%**) |
 
-- **Paired Win/Loss Matrix (106 tasks)**: Both Pass `70` | **Skill-Only Win `36`** | **Base-Only Win `0`** | Both Fail `0`.
-- **Cross-Agent Pilot (`agy` / `gemini-4-neon-high`, 3 hard tasks)**: `1 / 3` (33.3%) → **`3 / 3` (100%)**, `-27%` avg time, `-20%` total tokens, `-34%` output tokens.
-
+- **Paired Win/Loss Matrix (106 tasks)**: Both Pass `65` | **Skill-Only Win `26`** | Base-Only Win `5` | Both Fail `10`.
 ---
 
 ## Using the Skill
