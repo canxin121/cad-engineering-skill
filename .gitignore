@@ -1,0 +1,28 @@
+# Python & tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+tmp/
+
+# OS & editors
+.DS_Store
+.idea/
+.vscode/
+
+# Credentials & local databases
+.env
+.env.*
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+
+# Synced upstream benchmarks & local run artifacts (populate via `make sync-benchmarks`)
+vendor/
+data/benchmarks/
+results/

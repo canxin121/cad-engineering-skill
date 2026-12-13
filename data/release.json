@@ -1,0 +1,49 @@
+{
+  "benchmarks": {
+    "cadworld": {
+      "cad_backend": "freecad_gui",
+      "display_name": "CADWorld (Long-Horizon FreeCAD Workflows)",
+      "evaluator_kind": "cadworld_vm",
+      "homepage": "https://cad-world.github.io/",
+      "modality": "gui+vision",
+      "task_count": 200,
+      "vendor_commits": {
+        "vendor/cadworld": "5e9529ff984b5426a5c194b94a09dc84cbe7fa7a"
+      }
+    },
+    "muse": {
+      "cad_backend": "cadquery",
+      "display_name": "MUSE (Multi-Part Assemblable Text-to-CAD)",
+      "evaluator_kind": "muse_rubric",
+      "homepage": "https://dong7313.github.io/muse-benchmark/",
+      "modality": "text",
+      "task_count": 106,
+      "vendor_commits": {
+        "vendor/muse": "dcb1638f556e2821170891ccfe744cffc5ac21d1"
+      }
+    },
+    "parametric_cad_bench_v3": {
+      "cad_backend": "freecad_script",
+      "display_name": "Parametric CAD Bench v3",
+      "evaluator_kind": "freecad_validator",
+      "homepage": "https://www.gnucleus.ai/cad-bench",
+      "modality": "text+image",
+      "task_count": 100,
+      "vendor_commits": {
+        "vendor/cad-bench-submission": "5b192d462d80f4499e8d5c34d4a9ece5e250a906",
+        "vendor/freecad-validator": "e4c421239759826a40f361bd8319ed366a48a65d"
+      }
+    }
+  },
+  "files": {
+    "public/tasks.json": "bb7e36dd2185f13cf511448d41d870832f1bf2a094fd5fd2071d3b474251bb20"
+  },
+  "schema_version": 2,
+  "total_tasks": 406,
+  "vendor_dirs": [
+    "cad-bench-submission",
+    "cadworld",
+    "freecad-validator",
+    "muse"
+  ]
+}
