@@ -1426,7 +1426,7 @@ def probe_cadquery(
     result["actionable_fixes"] = all_fixes
     result["pass_preflight"] = not any(item["sev"] == "err" for item in all_fixes)
 
-    if not full and result["pass_preflight"] is True and not all_fixes:
+    if not full:
         occt = dyn.get("occt") or {}
         export_smoke = dyn.get("export_smoke_test") or {}
         min_dyn: dict[str, Any] = {
@@ -1459,10 +1459,10 @@ def probe_cadquery(
         return {
             "script": str(path),
             "mode": mode,
-            "pass_preflight": True,
-            "static": {"ok": True},
+            "pass_preflight": bool(result["pass_preflight"]),
+            "static": {"ok": bool(static.get("ok", True))},
             "dynamic": min_dyn,
-            "actionable_fixes": [],
+            "actionable_fixes": all_fixes,
         }
 
     return result
