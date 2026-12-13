@@ -590,12 +590,9 @@ obb_mm = None
 try:
     from OCP.Bnd import Bnd_OBB
     from OCP.BRepBndLib import BRepBndLib
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
 
-    mesh_deflection = max(1e-3, (abs(total_vol) ** (1.0 / 3.0)) * 1e-3)
-    BRepMesh_IncrementalMesh(compound.wrapped, mesh_deflection, False, 0.1, True)
     obb = Bnd_OBB()
-    BRepBndLib.AddOBB_s(compound.wrapped, obb, True, True, False)
+    BRepBndLib.AddOBB_s(compound.wrapped, obb, False, False, False)
     if not obb.IsVoid():
         obb_mm = [r4(2.0 * obb.XHSize()), r4(2.0 * obb.YHSize()), r4(2.0 * obb.ZHSize())]
 except Exception:
@@ -656,7 +653,7 @@ with tempfile.TemporaryDirectory() as smoke_dir:
             export_smoke["step_reimport_error"] = f"{type(exc).__name__}: {exc}"
 
     try:
-        cq.exporters.export(compound, stl_target, exportType="STL")
+        cq.exporters.export(compound, stl_target, exportType="STL", tolerance=0.5, angularTolerance=0.5)
         export_smoke["stl_ok"] = Path(stl_target).is_file() and Path(stl_target).stat().st_size > 0
     except Exception as exc:
         export_smoke["stl_error"] = f"{type(exc).__name__}: {exc}"
