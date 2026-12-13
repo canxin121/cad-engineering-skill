@@ -23,12 +23,12 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
 
 ## Pilot A/B Results
 
-Evaluated across **11 CadQuery tasks** (8 hard multi-part assemblies & twisted/hollow shells + 3 single-solid parts):
+Evaluated across **17 CadQuery tasks** (11 hard multi-part assemblies & twisted/hollow shells + 6 diverse single-solid parts):
 
 | Agent / Model | Task Suite | Baseline Pass | With-Skill Pass | Efficiency Impact |
 | :--- | :--- | :---: | :---: | :--- |
-| `codex` (`gpt-6-luna`, high) | 8 hard tasks (`workbench`, `chair_3_double_back`, `coat_rack`, `over_the_door_hook`, `stool_tripod_bar`, `cnc_tv_stand_asym_media`, `vase_wave_twist`, `vase_wave_shell`) | `1 / 8` (12.5%) | **`8 / 8` (100%)** | Faster wall time (`-14%` to `-69%`), `-12%` to `-64%` input tokens |
-| `codex` (`gpt-6-luna`, high) | 3 easy single-solid tasks (`pen_holder`, `pegboard_tray`, `vase_amphora_soft`) | `3 / 3` (100%) | **`3 / 3` (100%)** | `-25.2%` avg time, `-40.0%` input tokens, `-15.1%` output tokens |
+| `codex` (`gpt-6-luna`, high) | 11 hard tasks (`workbench`, `shoe_rack`, `plant_shelf`, `chair_3_double_back`, `coat_rack`, `over_the_door_hook`, `stool_pentagon_five_leg`, `stool_tripod_bar`, `cnc_tv_stand_asym_media`, `vase_wave_twist`, `vase_wave_shell`) | `3 / 11` (27.3%) | **`11 / 11` (100%)** | Lower wall time & `-9%` to `-64%` input tokens |
+| `codex` (`gpt-6-luna`, high) | 6 easy single-solid tasks (`pen_holder`, `pegboard_tray`, `vase_amphora_soft`, `comb_wide_detangler_pla`, `pen_holder_print_tri_cluster`, `pegboard_hex_board`) | `6 / 6` (100%) | **`6 / 6` (100%)** | `-25%` to `-40%` avg time, `-40%` to `-44%` input tokens, `-15%` to `-44%` output tokens |
 | `agy` (`gemini-4-neon-high`) | 3 hard tasks (`bookshelf` 44p, `over_the_door_hook` 21p, `vase_wave_twist`) | `1 / 3` (33.3%) | **`3 / 3` (100%)** | `-27%` avg time, `-20%` total tokens, `-34%` output tokens |
 
 ---
