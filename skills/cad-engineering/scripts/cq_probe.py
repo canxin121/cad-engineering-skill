@@ -788,7 +788,7 @@ if total_open_edges > 0 or unclosed_solids:
         "sev": "err",
         "code": "NOT_WATERTIGHT",
         "targets": unclosed_solids[:8] or [var_name],
-        "fix": f"Watertightness failed: {total_open_edges} open edge(s) across {len(unclosed_solids)} unclosed solid(s).",
+        "fix": f"Watertightness failed: {total_open_edges} open edge(s) across {len(unclosed_solids)} unclosed solid(s); extend blind-hole/pocket cutters >=0.5 mm outside entry faces (avoid coplanar cuts) and verify all 5 caps/skins in sewn hollow shells.",
     })
 if total_non_manifold_edges > 0:
     loc_hint = f" at {'; '.join(non_manifold_locs[:4])}" if non_manifold_locs else ""
