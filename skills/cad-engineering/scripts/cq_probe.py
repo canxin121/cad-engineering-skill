@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import traceback
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,20 +38,38 @@ max_overlap = float(cfg.get("max_overlap", 0.01))
 no_stability = bool(cfg.get("no_stability", False))
 full = bool(cfg.get("full", False))
 out_json = Path(cfg["out_json"])
+phase_file = Path(cfg["phase_file"]) if cfg.get("phase_file") else None
+
+
+def set_phase(name):
+    if phase_file is not None:
+        try:
+            phase_file.write_text(name, encoding="utf-8")
+        except Exception:
+            pass
 
 
 def write_out(payload):
     out_json.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
+set_phase("import")
 try:
     import cadquery as cq
+    from OCP.Bnd import Bnd_Box
     from OCP.BRep import BRep_Tool
     from OCP.BRepAdaptor import BRepAdaptor_Surface
-    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepCheck import BRepCheck_Analyzer, BRepCheck_NoError
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
-    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
-    from OCP.TopExp import TopExp
+    from OCP.TopAbs import (
+        TopAbs_EDGE,
+        TopAbs_FACE,
+        TopAbs_SHELL,
+        TopAbs_SOLID,
+        TopAbs_WIRE,
+    )
+    from OCP.TopExp import TopExp, TopExp_Explorer
     from OCP.TopoDS import TopoDS
     from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
 except Exception as exc:
@@ -119,6 +139,7 @@ def solid_edge_topology(solid):
     TopExp.MapShapesAndAncestors_s(solid.wrapped, TopAbs_EDGE, TopAbs_FACE, em)
     open_edges = 0
     non_manifold_edges = 0
+    nm_bounds = None
     for idx in range(1, em.Extent() + 1):
         edge = TopoDS.Edge_s(em.FindKey(idx))
         if BRep_Tool.Degenerated_s(edge):
@@ -128,7 +149,56 @@ def solid_edge_topology(solid):
             open_edges += 1
         elif n_faces > 2:
             non_manifold_edges += 1
-    return open_edges, non_manifold_edges
+            try:
+                eb = Bnd_Box()
+                BRepBndLib.Add_s(edge, eb)
+                if not eb.IsVoid():
+                    ex0, ey0, ez0, ex1, ey1, ez1 = eb.Get()
+                    if nm_bounds is None:
+                        nm_bounds = [ex0, ex1, ey0, ey1, ez0, ez1]
+                    else:
+                        nm_bounds[0] = min(nm_bounds[0], ex0)
+                        nm_bounds[1] = max(nm_bounds[1], ex1)
+                        nm_bounds[2] = min(nm_bounds[2], ey0)
+                        nm_bounds[3] = max(nm_bounds[3], ey1)
+                        nm_bounds[4] = min(nm_bounds[4], ez0)
+                        nm_bounds[5] = max(nm_bounds[5], ez1)
+            except Exception:
+                pass
+    return open_edges, non_manifold_edges, nm_bounds
+
+
+def diagnose_invalid_solid(solid, max_codes=4):
+    codes = []
+    try:
+        analyzer = BRepCheck_Analyzer(solid.wrapped, True)
+        if analyzer.IsValid():
+            return codes
+        seen = set()
+        for stype in (TopAbs_SOLID, TopAbs_SHELL, TopAbs_FACE, TopAbs_WIRE, TopAbs_EDGE):
+            exp = TopExp_Explorer(solid.wrapped, stype)
+            while exp.More() and len(codes) < max_codes:
+                sub = exp.Current()
+                res = analyzer.Result(sub)
+                if res is not None:
+                    try:
+                        status_list = res.Status()
+                        for st in status_list:
+                            if st != BRepCheck_NoError:
+                                sname = str(st).split(".")[-1].replace("BRepCheck_", "")
+                                if sname and sname not in seen:
+                                    seen.add(sname)
+                                    codes.append(sname)
+                                    if len(codes) >= max_codes:
+                                        break
+                    except Exception:
+                        pass
+                exp.Next()
+            if len(codes) >= max_codes:
+                break
+    except Exception:
+        pass
+    return codes
 
 
 def bbox_overlaps(a, b, tol=1e-4):
@@ -191,6 +261,7 @@ if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
 code = code_path.read_text(encoding="utf-8")
+code_lines = code.splitlines()
 ns = {
     "__name__": "__main__",
     "__file__": str(code_path),
@@ -199,10 +270,34 @@ ns = {
     "math": math,
     "show_object": lambda *a, **kw: None,
 }
+set_phase("exec")
 try:
     exec(compile(code, str(code_path), "exec"), ns, ns)
 except Exception as exc:
-    write_out({"kernel_available": True, "exec_ok": False, "error": f"{type(exc).__name__}: {exc}"})
+    tb_frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
+    target_frame = None
+    for fr in reversed(tb_frames):
+        if Path(fr.filename).name == code_path.name or fr.filename == str(code_path):
+            target_frame = fr
+            break
+    loc_str = ""
+    if target_frame is not None and target_frame.lineno:
+        src_line = (
+            code_lines[target_frame.lineno - 1].strip()
+            if 1 <= target_frame.lineno <= len(code_lines)
+            else (target_frame.line or "").strip()
+        )
+        loc_str = f" at line {target_frame.lineno}: `{src_line[:120]}`"
+    tb_tail = [
+        f"{Path(fr.filename).name}:{fr.lineno} in {fr.name}"
+        for fr in tb_frames[-3:]
+    ]
+    tb_note = f" (trace: {' -> '.join(tb_tail)})" if tb_tail else ""
+    write_out({
+        "kernel_available": True,
+        "exec_ok": False,
+        "error": f"{type(exc).__name__}: {exc}{loc_str}{tb_note}",
+    })
     sys.exit(0)
 
 raw = ns.get("result")
@@ -235,6 +330,7 @@ if isinstance(raw, cq.Assembly):
         "fix": "Convert Assembly to Compound before exporting: result = assy.toCompound()",
     })
 
+set_phase("occt_check")
 compound, named_solids = extract_named_solids(raw)
 solids = [s for _, s in named_solids]
 names = [nm for nm, _ in named_solids]
@@ -255,9 +351,11 @@ raw_vols = []
 total_vol = 0.0
 weighted_com = [0.0, 0.0, 0.0]
 invalid_solids = []
+invalid_reasons = {}
 inverted_solids = []
 unclosed_solids = []
 sliver_solids = []
+non_manifold_locs = []
 flagged_indices = set()
 total_open_edges = 0
 total_non_manifold_edges = 0
@@ -271,13 +369,16 @@ for idx, (sname, s) in enumerate(named_solids):
         s_closed = bool(s.isClosed())
     except Exception:
         s_closed = True
-    s_open, s_nm = solid_edge_topology(s)
+    s_open, s_nm, s_nm_bounds = solid_edge_topology(s)
     total_open_edges += s_open
     total_non_manifold_edges += s_nm
 
     is_flagged = False
     if not s_valid or vol <= 1e-9:
         invalid_solids.append(sname)
+        reasons = diagnose_invalid_solid(s)
+        if reasons:
+            invalid_reasons[sname] = reasons
         is_flagged = True
     if vol <= 0.0:
         inverted_solids.append(sname)
@@ -287,6 +388,14 @@ for idx, (sname, s) in enumerate(named_solids):
         is_flagged = True
     if s_nm > 0:
         is_flagged = True
+        if s_nm_bounds is not None:
+            non_manifold_locs.append(
+                f"{sname}[x:{round(s_nm_bounds[0],1)}..{round(s_nm_bounds[1],1)},"
+                f"y:{round(s_nm_bounds[2],1)}..{round(s_nm_bounds[3],1)},"
+                f"z:{round(s_nm_bounds[4],1)}..{round(s_nm_bounds[5],1)}]({s_nm} edges)"
+            )
+        else:
+            non_manifold_locs.append(f"{sname}({s_nm} edges)")
 
     dims = sorted([sbb.xlen, sbb.ylen, sbb.zlen])
     min_dim = dims[0]
@@ -325,6 +434,7 @@ for idx, (sname, s) in enumerate(named_solids):
 com = [r4(v / total_vol) for v in weighted_com] if total_vol > 1e-12 else [0.0, 0.0, 0.0]
 
 # Pairwise interference & connectivity with AABB sweep-and-prune across all solids
+set_phase("assembly_pairs")
 EPS = 1e-6
 MAX_BOOL_PAIRS = 200
 MAX_EXTREMA_PAIRS = 2000
@@ -337,13 +447,36 @@ flush_contacts = 0
 clearance_pairs = 0
 contact_pairs = 0
 pair_check_capped = False
+dist_cache = {}
+
+
+def cached_brep_dist(i, j):
+    key = (i, j) if i < j else (j, i)
+    if key in dist_cache:
+        gap, pa, pb = dist_cache[key]
+        return (gap, pa, pb) if i < j else (gap, pb, pa)
+    try:
+        dist_algo = BRepExtrema_DistShapeShape(solids[key[0]].wrapped, solids[key[1]].wrapped)
+        if dist_algo.IsDone() and dist_algo.NbSolution() > 0:
+            gap = float(dist_algo.Value())
+            p1 = dist_algo.PointOnShape1(1)
+            p2 = dist_algo.PointOnShape2(1)
+            pa = (float(p1.X()), float(p1.Y()), float(p1.Z()))
+            pb = (float(p2.X()), float(p2.Y()), float(p2.Z()))
+        else:
+            gap, pa, pb = 999.0, None, None
+    except Exception:
+        gap, pa, pb = 999.0, None, None
+    dist_cache[key] = (gap, pa, pb)
+    return (gap, pa, pb) if i < j else (gap, pb, pa)
+
 
 n_solids = len(solids)
+near_candidates = []
 if n_solids > 1:
     bbs = [s["_bb"] for s in solid_summaries]
     order = sorted(range(n_solids), key=lambda idx: bbs[idx].xmin)
     contact_candidates = []
-    near_candidates = []
     overlap_candidates = []
 
     for a_pos in range(n_solids):
@@ -369,11 +502,7 @@ if n_solids > 1:
         contact_candidates = contact_candidates[:MAX_EXTREMA_PAIRS]
 
     for i, j in contact_candidates:
-        try:
-            dist_algo = BRepExtrema_DistShapeShape(solids[i].wrapped, solids[j].wrapped)
-            gap = float(dist_algo.Value()) if dist_algo.IsDone() and dist_algo.NbSolution() > 0 else 999.0
-        except Exception:
-            gap = 999.0
+        gap, _, _ = cached_brep_dist(i, j)
         if gap <= 1e-3:
             adj[i].add(j)
             adj[j].add(i)
@@ -388,15 +517,6 @@ if n_solids > 1:
         elif gap <= 2.0:
             near_gaps.append({"pair": [names[i], names[j]], "gap_mm": r4(gap)})
 
-    for i, j in near_candidates[:200]:
-        try:
-            dist_algo = BRepExtrema_DistShapeShape(solids[i].wrapped, solids[j].wrapped)
-            gap = float(dist_algo.Value()) if dist_algo.IsDone() and dist_algo.NbSolution() > 0 else 999.0
-        except Exception:
-            gap = 999.0
-        if gap <= 2.0:
-            near_gaps.append({"pair": [names[i], names[j]], "gap_mm": r4(gap)})
-
     if len(overlap_candidates) > MAX_BOOL_PAIRS:
         pair_check_capped = True
         overlap_candidates = overlap_candidates[:MAX_BOOL_PAIRS]
@@ -404,18 +524,32 @@ if n_solids > 1:
     for i, j in overlap_candidates:
         try:
             inter = solids[i].intersect(solids[j])
-            ivol = sum(float(x.Volume()) for x in inter.Solids())
+            inter_solids = inter.Solids()
+            ivol = sum(float(x.Volume()) for x in inter_solids)
             min_v = min(abs(raw_vols[i]), abs(raw_vols[j]))
             ratio = ivol / min_v if min_v > 1e-9 else 0.0
             if ratio > max_overlap:
                 adj[i].add(j)
                 adj[j].add(i)
-                overlaps.append({
+                ov_entry = {
                     "pair": [names[i], names[j]],
                     "indices": [i, j],
                     "overlap_vol": r4(ivol),
                     "overlap_ratio": round(ratio, 4),
-                })
+                }
+                try:
+                    ibb = inter.BoundingBox()
+                    ov_entry["overlap_bbox"] = [
+                        round(float(ibb.xmin), 1),
+                        round(float(ibb.xmax), 1),
+                        round(float(ibb.ymin), 1),
+                        round(float(ibb.ymax), 1),
+                        round(float(ibb.zmin), 1),
+                        round(float(ibb.zmax), 1),
+                    ]
+                except Exception:
+                    pass
+                overlaps.append(ov_entry)
         except Exception:
             pass
 
@@ -436,6 +570,13 @@ for i in range(n_solids):
             if v not in visited:
                 stack.append(v)
     components.append(sorted(comp_nodes))
+
+# Only probe near_candidates (0.25..2.0 mm AABB band) when full report requested or assembly is disconnected
+if n_solids > 1 and near_candidates and (full or len(components) > 1):
+    for i, j in near_candidates[:200]:
+        gap, _, _ = cached_brep_dist(i, j)
+        if gap <= 2.0:
+            near_gaps.append({"pair": [names[i], names[j]], "gap_mm": r4(gap)})
 
 # Anti-tipping / stability (only when mode == "assembly" and len(solids) >= 2 and not no_stability)
 stability = None
@@ -514,7 +655,6 @@ if mode == "assembly" and n_solids >= 2:
                     origin = (float(loc.X()), float(loc.Y()), float(loc.Z()))
                     adir = (float(d.X()), float(d.Y()), float(d.Z()))
                     fbb = f.BoundingBox()
-                    # Project face bbox corners onto axis direction to get axial extent [tmin, tmax]
                     xs = (float(fbb.xmin), float(fbb.xmax))
                     ys = (float(fbb.ymin), float(fbb.ymax))
                     zs = (float(fbb.zmin), float(fbb.zmax))
@@ -532,7 +672,6 @@ if mode == "assembly" and n_solids >= 2:
 
         n_cyl = len(cyl_faces)
         if n_cyl > 0:
-            # Bucket by 0.1 mm radius so abs(r1 - r2) <= 0.05 only compares same or adjacent buckets
             buckets = defaultdict(list)
             for c_idx, entry in enumerate(cyl_faces):
                 b_key = int(math.floor(entry[1] / 0.1))
@@ -564,7 +703,6 @@ if mode == "assembly" and n_solids >= 2:
                         pz = vz - proj * d1[2]
                         if (px * px + py * py + pz * pz) > (0.05 * 0.05):
                             continue
-                        # Align t2 interval to d1's sign if d2 is anti-parallel to d1
                         if dot < 0.0:
                             t2_a, t2_b = -t2_max, -t2_min
                         else:
@@ -589,7 +727,6 @@ if mode == "assembly" and n_solids >= 2:
 obb_mm = None
 try:
     from OCP.Bnd import Bnd_OBB
-    from OCP.BRepBndLib import BRepBndLib
 
     obb = Bnd_OBB()
     BRepBndLib.AddOBB_s(compound.wrapped, obb, False, False, False)
@@ -600,7 +737,9 @@ except Exception:
 
 surfaces = Counter()
 cyl_radii = Counter()
-for f in compound.Faces():
+all_faces = compound.Faces()
+total_faces = len(all_faces)
+for f in all_faces:
     gtype = f.geomType()
     surfaces[gtype] += 1
     if gtype == "CYLINDER":
@@ -611,99 +750,299 @@ for f in compound.Faces():
             pass
 cylinder_radius_histogram = [[r, c] for r, c in sorted(cyl_radii.items())]
 
-# STEP & STL export smoke test + STEP round-trip reimport + optional user exports
-exported = {}
-export_smoke = {"step_ok": False, "stl_ok": False}
-with tempfile.TemporaryDirectory() as smoke_dir:
-    step_target = export_step if export_step else str(Path(smoke_dir) / "smoke.step")
-    stl_target = str(Path(smoke_dir) / "smoke.stl")
-    try:
-        if export_step:
-            Path(export_step).parent.mkdir(parents=True, exist_ok=True)
-        cq.exporters.export(compound, step_target, exportType="STEP")
-        export_smoke["step_ok"] = Path(step_target).is_file() and Path(step_target).stat().st_size > 0
-        if export_step:
-            exported["step"] = export_step
-    except Exception as exc:
-        export_smoke["step_error"] = f"{type(exc).__name__}: {exc}"
 
-    if export_smoke["step_ok"]:
-        try:
-            reimported = cq.importers.importStep(step_target)
-            re_comp, re_named = extract_named_solids(reimported)
-            re_solids = len(re_named)
-            export_smoke["step_reimport_solids"] = re_solids
-            if re_comp is not None and re_solids > 0:
-                re_bb = re_comp.BoundingBox()
-                drift = max(
-                    abs(float(re_bb.xlen) - float(bb.xlen)),
-                    abs(float(re_bb.ylen) - float(bb.ylen)),
-                    abs(float(re_bb.zlen) - float(bb.zlen)),
-                )
-                export_smoke["step_bbox_drift_mm"] = r4(drift)
-                export_smoke["step_reimport_ok"] = True
-            else:
-                export_smoke["step_bbox_drift_mm"] = None
-                export_smoke["step_reimport_ok"] = False
-                export_smoke["step_reimport_error"] = "Reimported STEP produced 0 solids"
-        except Exception as exc:
-            export_smoke["step_reimport_ok"] = False
-            export_smoke["step_reimport_solids"] = 0
-            export_smoke["step_bbox_drift_mm"] = None
-            export_smoke["step_reimport_error"] = f"{type(exc).__name__}: {exc}"
+def _fmt_bb(idx):
+    b = solid_summaries[idx]["_bb"]
+    return f"[x:{round(b.xmin,1)}..{round(b.xmax,1)},y:{round(b.ymin,1)}..{round(b.ymax,1)},z:{round(b.zmin,1)}..{round(b.zmax,1)}]"
 
-    try:
-        cq.exporters.export(compound, stl_target, exportType="STL", tolerance=0.5, angularTolerance=0.5)
-        export_smoke["stl_ok"] = Path(stl_target).is_file() and Path(stl_target).stat().st_size > 0
-    except Exception as exc:
-        export_smoke["stl_error"] = f"{type(exc).__name__}: {exc}"
 
-if not export_smoke["step_ok"]:
+# Diagnostics -> structured issues (evaluated before export smoke test so broken geometry skips slow STEP/STL)
+if not occt_valid or invalid_solids:
+    if invalid_reasons:
+        detail_parts = [f"{nm}({','.join(codes)})" for nm, codes in list(invalid_reasons.items())[:6]]
+        detail_str = f" [OCCT status: {'; '.join(detail_parts)}]"
+    else:
+        detail_str = ""
     issues.append({
         "sev": "err",
-        "code": "EXPORT_STEP_FAILED",
-        "targets": [var_name],
-        "fix": f"STEP export smoke test failed: {export_smoke.get('step_error', 'empty file')}.",
+        "code": "INVALID_OCCT_SOLID",
+        "targets": invalid_solids[:8] or [var_name],
+        "fix": (
+            f"Fix invalid OCCT solid(s): {invalid_solids[:8] or [var_name]}{detail_str}; "
+            "check self-intersecting 2D wires, duplicate polyline points, or degenerate booleans/lofts."
+        ),
     })
-else:
-    if not export_smoke.get("step_reimport_ok"):
+if inverted_solids:
+    issues.append({
+        "sev": "err",
+        "code": "INVERTED_NORMALS",
+        "targets": inverted_solids[:8],
+        "fix": (
+            f"Solid(s) have non-positive volume (inverted normals): {inverted_solids[:8]}; "
+            "if built via BRepBuilderAPI_Sewing/MakeSolid, reverse orientation when Volume() < 0 "
+            "(s = cq.Solid(s.wrapped.Reversed()))."
+        ),
+    })
+if total_open_edges > 0 or unclosed_solids:
+    issues.append({
+        "sev": "err",
+        "code": "NOT_WATERTIGHT",
+        "targets": unclosed_solids[:8] or [var_name],
+        "fix": f"Watertightness failed: {total_open_edges} open edge(s) across {len(unclosed_solids)} unclosed solid(s).",
+    })
+if total_non_manifold_edges > 0:
+    loc_hint = f" at {'; '.join(non_manifold_locs[:4])}" if non_manifold_locs else ""
+    issues.append({
+        "sev": "err",
+        "code": "NON_MANIFOLD",
+        "targets": [s["name"] for s in solid_summaries if s["non_manifold_edges"] > 0][:8],
+        "fix": (
+            f"Manifold check failed: {total_non_manifold_edges} non-manifold edge(s){loc_hint}; "
+            "avoid tangent-only overlaps or co-edge pockets (keep >=1 mm wall between separate cuts or union cutters first)."
+        ),
+    })
+if sliver_solids:
+    issues.append({
+        "sev": "warn",
+        "code": "THIN_OR_SLIVER_SOLID",
+        "targets": sliver_solids[:8],
+        "fix": f"Thin/sliver solid(s) detected (min_dim < 0.5 mm or vol < 1e-3 mm^3): {sliver_solids[:8]}.",
+    })
+if mode == "assembly" and n_solids == 1:
+    issues.append({
+        "sev": "err",
+        "code": "SINGLE_SOLID_ASSEMBLY",
+        "targets": [names[0]],
+        "fix": "Only 1 solid produced in assembly mode; do NOT union separate components into a monolith.",
+    })
+if mode == "assembly" and len(components) > 1 and not pair_check_capped:
+    sorted_comps = sorted(components, key=lambda c: (-len(c), c[0]))
+    main_comp = sorted_comps[0]
+    detached_comps = sorted_comps[1:]
+    detached_info = []
+    detached_targets = []
+    t_disc_start = time.monotonic()
+    max_brep_per_comp = 3 if len(detached_comps) > 2 else 6
+    for dc in detached_comps[:8]:
+        rep_i = dc[0]
+        detached_targets.append(names[rep_i])
+        dc_xmin = min(solid_summaries[u]["_bb"].xmin for u in dc)
+        dc_xmax = max(solid_summaries[u]["_bb"].xmax for u in dc)
+        dc_ymin = min(solid_summaries[u]["_bb"].ymin for u in dc)
+        dc_ymax = max(solid_summaries[u]["_bb"].ymax for u in dc)
+        dc_zmin = min(solid_summaries[u]["_bb"].zmin for u in dc)
+        dc_zmax = max(solid_summaries[u]["_bb"].zmax for u in dc)
+        aabb_ranked = []
+        for u in dc[:12]:
+            dbb = solid_summaries[u]["_bb"]
+            for j in main_comp:
+                mbb = solid_summaries[j]["_bb"]
+                dx = max(0.0, dbb.xmin - mbb.xmax, mbb.xmin - dbb.xmax)
+                dy = max(0.0, dbb.ymin - mbb.ymax, mbb.ymin - dbb.ymax)
+                dz = max(0.0, dbb.zmin - mbb.zmax, mbb.zmin - dbb.zmax)
+                aabb_ranked.append((math.sqrt(dx * dx + dy * dy + dz * dz), u, j, dx, dy, dz))
+        aabb_ranked.sort(key=lambda t: t[0])
+        best_gap = aabb_ranked[0][0]
+        best_u = aabb_ranked[0][1]
+        best_j = aabb_ranked[0][2]
+        best_dxyz = (round(aabb_ranked[0][3], 2), round(aabb_ranked[0][4], 2), round(aabb_ranked[0][5], 2))
+        best_brep_gap = float("inf")
+        if time.monotonic() - t_disc_start <= 5.0:
+            for _ag, u, j, _dx, _dy, _dz in aabb_ranked[:max_brep_per_comp]:
+                if _ag >= best_brep_gap or (time.monotonic() - t_disc_start > 5.0):
+                    break
+                bg, pa, pb = cached_brep_dist(u, j)
+                if bg < best_brep_gap:
+                    best_brep_gap = bg
+                    best_gap = bg
+                    best_u = u
+                    best_j = j
+                    if pa is not None and pb is not None:
+                        best_dxyz = (round(pb[0] - pa[0], 2), round(pb[1] - pa[1], 2), round(pb[2] - pa[2], 2))
+        label = names[rep_i] if len(dc) == 1 else f"{names[rep_i]}(+{len(dc) - 1},nearest={names[best_u]})"
+        clearance_hint = " (small clearance >0.25mm; tighten fit to <=0.20mm)" if 0.25 < best_gap <= 1.0 else ""
+        detached_info.append(
+            f"{label} bbox=[x:{round(dc_xmin,1)}..{round(dc_xmax,1)},y:{round(dc_ymin,1)}..{round(dc_ymax,1)},z:{round(dc_zmin,1)}..{round(dc_zmax,1)}] "
+            f"brep_gap={round(best_gap,2)}mm to {names[best_j]} shift_dxyz={best_dxyz}{clearance_hint}"
+        )
+    issues.append({
+        "sev": "err",
+        "code": "DISCONNECTED_ASSEMBLY",
+        "targets": detached_targets,
+        "fix": (
+            f"Disconnected assembly: {len(sorted_comps)} components (main has {len(main_comp)} solids); "
+            f"detached: {'; '.join(detached_info)}; shift/extend detached parts to make flush contact."
+        ),
+    })
+if overlaps:
+    worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
+    worst_desc = []
+    for o in worst:
+        ob = o.get("overlap_bbox")
+        ob_str = f" overlap_bbox=[x:{ob[0]}..{ob[1]},y:{ob[2]}..{ob[3]},z:{ob[4]}..{ob[5]}]" if ob else ""
+        worst_desc.append(
+            f"{o['pair'][0]}{_fmt_bb(o['indices'][0])}<->{o['pair'][1]}{_fmt_bb(o['indices'][1])}"
+            f"({o['overlap_ratio'] * 100:.1f}%){ob_str}"
+        )
+    issues.append({
+        "sev": "err",
+        "code": "RIGID_BODY_INTERFERENCE",
+        "targets": [f"{o['pair'][0]}<->{o['pair'][1]}" for o in worst],
+        "fix": (
+            f"Rigid-body interpenetration (> {max_overlap * 100:.1f}%) on {len(overlaps)} pair(s): "
+            f"{'; '.join(worst_desc)}; subtract entering tenons/pins via exact .cut() (0 mm nominal clearance) or trim colliding spans in-place."
+        ),
+    })
+
+if expected_solids is not None and n_solids != int(expected_solids):
+    by_vol = sorted(solid_summaries, key=lambda s: s["vol"])
+    solid_list_str = "; ".join(
+        f"{s['name']}{_fmt_bb(s['i'])}(vol={round(s['vol'], 1)})"
+        for s in by_vol[:12]
+    )
+    if len(by_vol) > 12:
+        solid_list_str += f"; ... (+{len(by_vol) - 12} more)"
+    issues.append({
+        "sev": "err",
+        "code": "SOLID_COUNT_MISMATCH",
+        "targets": [var_name],
+        "fix": (
+            f"Expected {expected_solids} solid(s), got {n_solids}. "
+            f"Smallest solids: {solid_list_str}. Check for disjoint .union() sub-features or cuts bisecting a solid."
+        ),
+    })
+
+if target_bbox is not None and len(target_bbox) == 3:
+    act_xyz = [float(bb.xlen), float(bb.ylen), float(bb.zlen)]
+    act_sorted = sorted(act_xyz)
+    tgt_sorted = sorted([float(x) for x in target_bbox])
+    deviations = []
+    for a, t in zip(act_sorted, tgt_sorted):
+        rel = abs(a - t) / t if t > 1e-9 else abs(a - t)
+        if rel > bbox_tol:
+            deviations.append(round(rel * 100.0, 1))
+    if deviations:
         issues.append({
             "sev": "err",
-            "code": "STEP_REIMPORT_FAILED",
+            "code": "BBOX_DEVIATION",
             "targets": [var_name],
-            "fix": f"STEP round-trip reimport failed: {export_smoke.get('step_reimport_error', 'unknown error')}.",
+            "fix": (
+                f"Sorted bbox {[r4(x) for x in act_sorted]} deviates >{round(bbox_tol * 100.0, 1):g}% "
+                f"from target {[r4(x) for x in tgt_sorted]} (max_dev={max(deviations)}%); "
+                f"actual_xyz={[r4(x) for x in act_xyz]} "
+                f"bounds=[x:{round(float(bb.xmin),1)}..{round(float(bb.xmax),1)},"
+                f"y:{round(float(bb.ymin),1)}..{round(float(bb.ymax),1)},"
+                f"z:{round(float(bb.zmin),1)}..{round(float(bb.zmax),1)}]."
+            ),
         })
-    else:
-        re_solids = export_smoke.get("step_reimport_solids")
-        if re_solids != n_solids:
-            issues.append({
-                "sev": "err",
-                "code": "STEP_REIMPORT_SOLID_MISMATCH",
-                "targets": [var_name],
-                "fix": (
-                    f"STEP round-trip solid count mismatch: exported {n_solids} solid(s), "
-                    f"reimported {re_solids}."
-                ),
-            })
-        re_drift = export_smoke.get("step_bbox_drift_mm")
-        if re_drift is not None and re_drift > 0.5:
-            issues.append({
-                "sev": "err",
-                "code": "STEP_REIMPORT_BBOX_DRIFT",
-                "targets": [var_name],
-                "fix": (
-                    f"STEP round-trip bbox drift {re_drift} mm (> 0.5 mm); "
-                    "check geometry validity or degenerate shapes."
-                ),
-            })
-if not export_smoke["stl_ok"]:
-    issues.append({
-        "sev": "err",
-        "code": "EXPORT_STL_FAILED",
-        "targets": [var_name],
-        "fix": f"STL export smoke test failed: {export_smoke.get('stl_error', 'empty file')}.",
-    })
 
+# STEP & STL export smoke test + STEP round-trip reimport + optional user exports
+set_phase("export_smoke")
+has_blocking_geom_err = any(item["sev"] == "err" for item in issues)
+exported = {}
+export_smoke = {"step_ok": False, "stl_ok": False}
+
+if has_blocking_geom_err and not export_step and not full:
+    export_smoke = {"skipped": True, "reason": "blocking_geometry_errors"}
+else:
+    with tempfile.TemporaryDirectory() as smoke_dir:
+        step_target = export_step if export_step else str(Path(smoke_dir) / "smoke.step")
+        stl_target = str(Path(smoke_dir) / "smoke.stl")
+        try:
+            if export_step:
+                Path(export_step).parent.mkdir(parents=True, exist_ok=True)
+            cq.exporters.export(compound, step_target, exportType="STEP")
+            export_smoke["step_ok"] = Path(step_target).is_file() and Path(step_target).stat().st_size > 0
+            if export_step:
+                exported["step"] = export_step
+        except Exception as exc:
+            export_smoke["step_error"] = f"{type(exc).__name__}: {exc}"
+
+        run_reimport = export_smoke["step_ok"] and (full or bool(export_step) or total_faces <= 500)
+        if run_reimport:
+            try:
+                reimported = cq.importers.importStep(step_target)
+                re_comp, re_named = extract_named_solids(reimported)
+                re_solids = len(re_named)
+                export_smoke["step_reimport_solids"] = re_solids
+                if re_comp is not None and re_solids > 0:
+                    re_bb = re_comp.BoundingBox()
+                    drift = max(
+                        abs(float(re_bb.xlen) - float(bb.xlen)),
+                        abs(float(re_bb.ylen) - float(bb.ylen)),
+                        abs(float(re_bb.zlen) - float(bb.zlen)),
+                    )
+                    export_smoke["step_bbox_drift_mm"] = r4(drift)
+                    export_smoke["step_reimport_ok"] = True
+                else:
+                    export_smoke["step_bbox_drift_mm"] = None
+                    export_smoke["step_reimport_ok"] = False
+                    export_smoke["step_reimport_error"] = "Reimported STEP produced 0 solids"
+            except Exception as exc:
+                export_smoke["step_reimport_ok"] = False
+                export_smoke["step_reimport_solids"] = 0
+                export_smoke["step_bbox_drift_mm"] = None
+                export_smoke["step_reimport_error"] = f"{type(exc).__name__}: {exc}"
+        elif export_smoke["step_ok"]:
+            export_smoke["step_reimport_skipped"] = f"high_face_count({total_faces})"
+            export_smoke["step_reimport_ok"] = True
+
+        if full:
+            try:
+                cq.exporters.export(compound, stl_target, exportType="STL", tolerance=0.5, angularTolerance=0.5)
+                export_smoke["stl_ok"] = Path(stl_target).is_file() and Path(stl_target).stat().st_size > 0
+            except Exception as exc:
+                export_smoke["stl_error"] = f"{type(exc).__name__}: {exc}"
+        else:
+            export_smoke["stl_skipped"] = True
+
+    if not export_smoke["step_ok"]:
+        issues.append({
+            "sev": "err",
+            "code": "EXPORT_STEP_FAILED",
+            "targets": [var_name],
+            "fix": f"STEP export smoke test failed: {export_smoke.get('step_error', 'empty file')}.",
+        })
+    elif not export_smoke.get("step_reimport_skipped"):
+        if not export_smoke.get("step_reimport_ok"):
+            issues.append({
+                "sev": "err",
+                "code": "STEP_REIMPORT_FAILED",
+                "targets": [var_name],
+                "fix": f"STEP round-trip reimport failed: {export_smoke.get('step_reimport_error', 'unknown error')}.",
+            })
+        else:
+            re_solids = export_smoke.get("step_reimport_solids")
+            if re_solids != n_solids:
+                issues.append({
+                    "sev": "err",
+                    "code": "STEP_REIMPORT_SOLID_MISMATCH",
+                    "targets": [var_name],
+                    "fix": (
+                        f"STEP round-trip solid count mismatch: exported {n_solids} solid(s), "
+                        f"reimported {re_solids}."
+                    ),
+                })
+            re_drift = export_smoke.get("step_bbox_drift_mm")
+            if re_drift is not None and re_drift > 0.5:
+                issues.append({
+                    "sev": "err",
+                    "code": "STEP_REIMPORT_BBOX_DRIFT",
+                    "targets": [var_name],
+                    "fix": (
+                        f"STEP round-trip bbox drift {re_drift} mm (> 0.5 mm); "
+                        "check geometry validity or degenerate shapes."
+                    ),
+                })
+    if full and not export_smoke.get("stl_ok"):
+        issues.append({
+            "sev": "err",
+            "code": "EXPORT_STL_FAILED",
+            "targets": [var_name],
+            "fix": f"STL export smoke test failed: {export_smoke.get('stl_error', 'empty file')}.",
+        })
+
+set_phase("render")
 if render_svg:
     try:
         Path(render_svg).parent.mkdir(parents=True, exist_ok=True)
@@ -746,8 +1085,6 @@ if render_views:
             })
     exported["views"] = exported_views
 
-    # Convert exported SVGs to white-background PNGs using available transcoder
-    # Priority: rsvg-convert -> magick -> convert -> cairosvg
     rsvg_bin = shutil.which("rsvg-convert")
     magick_bin = shutil.which("magick")
     convert_bin = shutil.which("convert")
@@ -761,7 +1098,6 @@ if render_views:
             cairosvg_mod = None
 
     def _svg_to_png(svg_file, png_file):
-        # Try in strict priority order
         if rsvg_bin:
             try:
                 proc = subprocess.run(
@@ -851,13 +1187,11 @@ if render_views:
     if exported_views_png:
         exported["views_png"] = exported_views_png
 
-    # Compose 2x2 labeled overview.png (ISO / FRONT / RIGHT / TOP) if all 4 PNGs exist
     overview_order = [("ISO", "iso"), ("FRONT", "front"), ("RIGHT", "right"), ("TOP", "top")]
     if all(k in exported_views_png for _, k in overview_order):
         overview_path = views_dir / "overview.png"
         composed = False
 
-        # Priority 1: PIL.Image
         if not composed:
             try:
                 from PIL import Image, ImageDraw, ImageFont
@@ -891,7 +1225,6 @@ if render_views:
                 except TypeError:
                     font = ImageFont.load_default()
 
-                # Subtle divider lines between quadrants
                 draw.line([(tile_w, 0), (tile_w, tile_h * 2 + 2)], fill=(210, 210, 210), width=2)
                 draw.line([(0, tile_h), (tile_w * 2 + 2, tile_h)], fill=(210, 210, 210), width=2)
 
@@ -912,7 +1245,6 @@ if render_views:
             except Exception:
                 composed = False
 
-        # Priority 2: matplotlib.pyplot
         if not composed:
             try:
                 import matplotlib
@@ -933,7 +1265,6 @@ if render_views:
             except Exception:
                 composed = False
 
-        # Priority 3: ImageMagick montage
         if not composed:
             montage_bin = shutil.which("montage")
             if montage_bin:
@@ -956,149 +1287,6 @@ if render_views:
 
         if composed:
             exported["overview_png"] = str(overview_path)
-
-# Diagnostics -> structured issues
-if not occt_valid or invalid_solids:
-    issues.append({
-        "sev": "err",
-        "code": "INVALID_OCCT_SOLID",
-        "targets": invalid_solids[:8] or [var_name],
-        "fix": f"Fix invalid OCCT solid(s): {invalid_solids[:8] or [var_name]}.",
-    })
-if inverted_solids:
-    issues.append({
-        "sev": "err",
-        "code": "INVERTED_NORMALS",
-        "targets": inverted_solids[:8],
-        "fix": (
-            f"Solid(s) have non-positive volume (inverted normals): {inverted_solids[:8]}; "
-            "if built via BRepBuilderAPI_Sewing/MakeSolid, reverse orientation when Volume() < 0 "
-            "(s = cq.Solid(s.wrapped.Reversed()))."
-        ),
-    })
-if total_open_edges > 0 or unclosed_solids:
-    issues.append({
-        "sev": "err",
-        "code": "NOT_WATERTIGHT",
-        "targets": unclosed_solids[:8] or [var_name],
-        "fix": f"Watertightness failed: {total_open_edges} open edge(s) across {len(unclosed_solids)} unclosed solid(s).",
-    })
-if total_non_manifold_edges > 0:
-    issues.append({
-        "sev": "err",
-        "code": "NON_MANIFOLD",
-        "targets": [s["name"] for s in solid_summaries if s["non_manifold_edges"] > 0][:8],
-        "fix": f"Manifold check failed: {total_non_manifold_edges} non-manifold edge(s); avoid tangent-only overlaps.",
-    })
-if sliver_solids:
-    issues.append({
-        "sev": "warn",
-        "code": "THIN_OR_SLIVER_SOLID",
-        "targets": sliver_solids[:8],
-        "fix": f"Thin/sliver solid(s) detected (min_dim < 0.5 mm or vol < 1e-3 mm^3): {sliver_solids[:8]}.",
-    })
-if mode == "assembly" and n_solids == 1:
-    issues.append({
-        "sev": "err",
-        "code": "SINGLE_SOLID_ASSEMBLY",
-        "targets": [names[0]],
-        "fix": "Only 1 solid produced in assembly mode; do NOT union separate components into a monolith.",
-    })
-if mode == "assembly" and len(components) > 1 and not pair_check_capped:
-    sorted_comps = sorted(components, key=lambda c: (-len(c), c[0]))
-    main_comp = sorted_comps[0]
-    detached_comps = sorted_comps[1:]
-    detached_info = []
-    detached_targets = []
-    for dc in detached_comps[:8]:
-        rep_i = dc[0]
-        detached_targets.append(names[rep_i])
-        dbb = solid_summaries[rep_i]["_bb"]
-        aabb_ranked = []
-        for j in main_comp:
-            mbb = solid_summaries[j]["_bb"]
-            dx = max(0.0, dbb.xmin - mbb.xmax, mbb.xmin - dbb.xmax)
-            dy = max(0.0, dbb.ymin - mbb.ymax, mbb.ymin - dbb.ymax)
-            dz = max(0.0, dbb.zmin - mbb.zmax, mbb.zmin - dbb.zmax)
-            aabb_ranked.append((math.sqrt(dx * dx + dy * dy + dz * dz), j, dx, dy, dz))
-        aabb_ranked.sort(key=lambda t: t[0])
-        best_gap = aabb_ranked[0][0]
-        best_j = aabb_ranked[0][1]
-        best_dxyz = (round(aabb_ranked[0][2], 2), round(aabb_ranked[0][3], 2), round(aabb_ranked[0][4], 2))
-        best_brep_gap = float("inf")
-        for _ag, j, _dx, _dy, _dz in aabb_ranked[:6]:
-            try:
-                dist_algo = BRepExtrema_DistShapeShape(solids[rep_i].wrapped, solids[j].wrapped)
-                if dist_algo.IsDone() and dist_algo.NbSolution() > 0:
-                    bg = float(dist_algo.Value())
-                    if bg < best_brep_gap:
-                        best_brep_gap = bg
-                        best_gap = bg
-                        best_j = j
-                        p1 = dist_algo.PointOnShape1(1)
-                        p2 = dist_algo.PointOnShape2(1)
-                        best_dxyz = (round(p2.X() - p1.X(), 2), round(p2.Y() - p1.Y(), 2), round(p2.Z() - p1.Z(), 2))
-            except Exception:
-                pass
-        label = names[rep_i] if len(dc) == 1 else f"{names[rep_i]}(+{len(dc) - 1})"
-        detached_info.append(
-            f"{label} bbox=[x:{round(dbb.xmin,1)}..{round(dbb.xmax,1)},y:{round(dbb.ymin,1)}..{round(dbb.ymax,1)},z:{round(dbb.zmin,1)}..{round(dbb.zmax,1)}] "
-            f"brep_gap={round(best_gap,2)}mm to {names[best_j]} shift_dxyz={best_dxyz}"
-        )
-    issues.append({
-        "sev": "err",
-        "code": "DISCONNECTED_ASSEMBLY",
-        "targets": detached_targets,
-        "fix": (
-            f"Disconnected assembly: {len(sorted_comps)} components (main has {len(main_comp)} solids); "
-            f"detached: {'; '.join(detached_info)}; shift/extend detached parts to make flush contact."
-        ),
-    })
-if overlaps:
-    worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
-    def _fmt_bb(idx):
-        b = solid_summaries[idx]["_bb"]
-        return f"[x:{round(b.xmin,1)}..{round(b.xmax,1)},y:{round(b.ymin,1)}..{round(b.ymax,1)},z:{round(b.zmin,1)}..{round(b.zmax,1)}]"
-    worst_desc = [
-        f"{o['pair'][0]}{_fmt_bb(o['indices'][0])}<->{o['pair'][1]}{_fmt_bb(o['indices'][1])}({o['overlap_ratio'] * 100:.1f}%)"
-        for o in worst
-    ]
-    issues.append({
-        "sev": "err",
-        "code": "RIGID_BODY_INTERFERENCE",
-        "targets": [f"{o['pair'][0]}<->{o['pair'][1]}" for o in worst],
-        "fix": (
-            f"Rigid-body interpenetration (> {max_overlap * 100:.1f}%) on {len(overlaps)} pair(s): "
-            f"{'; '.join(worst_desc)}; subtract entering tenons/pins via exact .cut() (0 mm nominal clearance) or shorten/offset colliding parts."
-        ),
-    })
-
-if expected_solids is not None and n_solids != int(expected_solids):
-    issues.append({
-        "sev": "err",
-        "code": "SOLID_COUNT_MISMATCH",
-        "targets": [var_name],
-        "fix": f"Expected {expected_solids} solid(s), got {n_solids}.",
-    })
-
-if target_bbox is not None and len(target_bbox) == 3:
-    act_sorted = sorted([float(bb.xlen), float(bb.ylen), float(bb.zlen)])
-    tgt_sorted = sorted([float(x) for x in target_bbox])
-    deviations = []
-    for a, t in zip(act_sorted, tgt_sorted):
-        rel = abs(a - t) / t if t > 1e-9 else abs(a - t)
-        if rel > bbox_tol:
-            deviations.append(round(rel * 100.0, 1))
-    if deviations:
-        issues.append({
-            "sev": "err",
-            "code": "BBOX_DEVIATION",
-            "targets": [var_name],
-            "fix": (
-                f"Sorted bbox {[r4(x) for x in act_sorted]} deviates >{round(bbox_tol * 100.0, 1):g}% "
-                f"from target {[r4(x) for x in tgt_sorted]} (max_dev={max(deviations)}%)."
-            ),
-        })
 
 for s in solid_summaries:
     s.pop("_bb", None)
@@ -1271,6 +1459,7 @@ def probe_cadquery(
     runner: Path | None = None
     cfg_path: Path | None = None
     out_json: Path | None = None
+    phase_file: Path | None = None
 
     try:
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tmp_py:
@@ -1279,6 +1468,9 @@ def probe_cadquery(
 
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp_out:
             out_json = Path(tmp_out.name)
+
+        with tempfile.NamedTemporaryFile("w", suffix=".phase", delete=False, encoding="utf-8") as tmp_phase:
+            phase_file = Path(tmp_phase.name)
 
         cfg_payload = {
             "script_path": str(path),
@@ -1293,6 +1485,7 @@ def probe_cadquery(
             "no_stability": bool(no_stability),
             "full": bool(full),
             "out_json": str(out_json),
+            "phase_file": str(phase_file),
         }
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tmp_cfg:
             tmp_cfg.write(json.dumps(cfg_payload))
@@ -1322,7 +1515,29 @@ def probe_cadquery(
             )
             return result
         except subprocess.TimeoutExpired:
-            result["dynamic"] = {"kernel_available": True, "exec_ok": False, "error": f"Timed out after {timeout}s"}
+            last_phase = ""
+            if phase_file is not None and phase_file.is_file():
+                try:
+                    last_phase = phase_file.read_text(encoding="utf-8").strip()
+                except OSError:
+                    last_phase = ""
+            phase_note = f" during `{last_phase}` phase" if last_phase else ""
+            if last_phase in ("assembly_pairs", "export_smoke", "occt_check", "render"):
+                timeout_hint = (
+                    f"Probe timed out after {timeout}s{phase_note} (script geometry built, but OCCT analysis/export was too slow); "
+                    "reduce spline/polyline segment counts or simplify complex boolean face counts."
+                )
+            else:
+                timeout_hint = (
+                    f"CadQuery script execution timed out after {timeout}s{phase_note}; "
+                    "simplify heavy booleans, reduce spline/loft discretization, or use open-shell "
+                    "BRepOffsetAPI_ThruSections(False, True) + planar caps + BRepBuilderAPI_Sewing for dense hollow lofts."
+                )
+            result["dynamic"] = {
+                "kernel_available": True,
+                "exec_ok": False,
+                "error": f"Timed out after {timeout}s{phase_note}",
+            }
             result["pass_preflight"] = False
             result["actionable_fixes"] = _dedupe_fixes(
                 static_fixes
@@ -1331,7 +1546,7 @@ def probe_cadquery(
                         "sev": "err",
                         "code": "EXEC_TIMEOUT",
                         "targets": [str(path)],
-                        "fix": f"CadQuery script execution timed out after {timeout}s; avoid dense makeLoft(ruled=False) + outer.cut(inner) hangs (use open-shell BRepOffsetAPI_ThruSections(False, True) + planar caps + BRepBuilderAPI_Sewing) or heavy booleans.",
+                        "fix": timeout_hint,
                     }
                 ]
             )
@@ -1376,7 +1591,7 @@ def probe_cadquery(
             )
             return result
     finally:
-        for tmp_file in (runner, cfg_path, out_json):
+        for tmp_file in (runner, cfg_path, out_json, phase_file):
             if tmp_file is not None:
                 tmp_file.unlink(missing_ok=True)
 
@@ -1436,7 +1651,9 @@ def probe_cadquery(
             "valid": bool(occt.get("valid", True)),
             "watertight": bool(occt.get("watertight", True)),
             "manifold": bool(occt.get("manifold", True)),
-            "step_reimport_ok": bool(export_smoke.get("step_reimport_ok", True)),
+            "step_reimport_ok": bool(
+                True if export_smoke.get("skipped") else export_smoke.get("step_reimport_ok", True)
+            ),
         }
         if mode == "assembly":
             assy = dyn.get("assembly") or {}

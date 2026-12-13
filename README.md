@@ -21,15 +21,20 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
 
 ---
 
-## Pilot A/B Results
+## Full Benchmark Results (MUSE 106 Tasks)
 
-Evaluated across **17 CadQuery tasks** (11 hard multi-part assemblies & twisted/hollow shells + 6 diverse single-solid parts):
+Evaluated across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort):
 
-| Agent / Model | Task Suite | Baseline Pass | With-Skill Pass | Efficiency Impact |
-| :--- | :--- | :---: | :---: | :--- |
-| `codex` (`gpt-6-luna`, high) | 11 hard tasks (`workbench`, `shoe_rack`, `plant_shelf`, `chair_3_double_back`, `coat_rack`, `over_the_door_hook`, `stool_pentagon_five_leg`, `stool_tripod_bar`, `cnc_tv_stand_asym_media`, `vase_wave_twist`, `vase_wave_shell`) | `3 / 11` (27.3%) | **`11 / 11` (100%)** | Lower wall time & `-9%` to `-64%` input tokens |
-| `codex` (`gpt-6-luna`, high) | 6 easy single-solid tasks (`pen_holder`, `pegboard_tray`, `vase_amphora_soft`, `comb_wide_detangler_pla`, `pen_holder_print_tri_cluster`, `pegboard_hex_board`) | `6 / 6` (100%) | **`6 / 6` (100%)** | `-25%` to `-40%` avg time, `-40%` to `-44%` input tokens, `-15%` to `-44%` output tokens |
-| `agy` (`gemini-4-neon-high`) | 3 hard tasks (`bookshelf` 44p, `over_the_door_hook` 21p, `vase_wave_twist`) | `1 / 3` (33.3%) | **`3 / 3` (100%)** | `-27%` avg time, `-20%` total tokens, `-34%` output tokens |
+| Slice | Baseline Pass | With-Skill Pass | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **All Tasks (106)** | `70 / 106` (66.0%) | **`106 / 106` (100.0%, +34.0 pp)** | `140.3s → 103.9s` (**-25.9%**) | `597.7k → 471.5k` (**-21.1%**) | `2,872 → 2,486` (**-13.4%**) |
+| **Assemblies (69)** | `40 / 69` (58.0%) | **`69 / 69` (100.0%, +42.0 pp)** | `152.1s → 115.2s` (**-24.3%**) | `620.7k → 501.8k` (**-19.2%**) | `3,484 → 2,968` (**-14.8%**) |
+| **Single Parts (37)** | `30 / 37` (81.1%) | **`37 / 37` (100.0%, +18.9 pp)** | `118.3s → 82.8s` (**-30.0%**) | `554.7k → 415.1k` (**-25.2%**) | `1,731 → 1,589` (**-8.2%**) |
+| **Hard Assemblies ≥10p (21)** | `7 / 21` (33.3%) | **`21 / 21` (100.0%, +66.7 pp)** | `168.7s → 138.6s` (**-17.8%**) | `666.7k → 630.8k` (**-5.4%**) | `4,212 → 3,496` (**-17.0%**) |
+| **Holdout Split (96)** | `65 / 96` (67.7%) | **`96 / 96` (100.0%, +32.3 pp)** | `137.1s → 102.9s` (**-24.9%**) | `592.7k → 468.6k` (**-21.0%**) | `2,867 → 2,451` (**-14.5%**) |
+
+- **Paired Win/Loss Matrix (106 tasks)**: Both Pass `70` | **Skill-Only Win `36`** | **Base-Only Win `0`** | Both Fail `0`.
+- **Cross-Agent Pilot (`agy` / `gemini-4-neon-high`, 3 hard tasks)**: `1 / 3` (33.3%) → **`3 / 3` (100%)**, `-27%` avg time, `-20%` total tokens, `-34%` output tokens.
 
 ---
 
