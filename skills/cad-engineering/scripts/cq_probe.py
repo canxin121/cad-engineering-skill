@@ -973,7 +973,11 @@ if inverted_solids:
         "sev": "err",
         "code": "INVERTED_NORMALS",
         "targets": inverted_solids[:8],
-        "fix": f"Solid(s) have non-positive volume (inverted normals): {inverted_solids[:8]}.",
+        "fix": (
+            f"Solid(s) have non-positive volume (inverted normals): {inverted_solids[:8]}; "
+            "if built via BRepBuilderAPI_Sewing/MakeSolid, reverse orientation when Volume() < 0 "
+            "(s = cq.Solid(s.wrapped.Reversed()))."
+        ),
     })
 if total_open_edges > 0 or unclosed_solids:
     issues.append({
@@ -1013,23 +1017,36 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
         rep_i = dc[0]
         detached_targets.append(names[rep_i])
         dbb = solid_summaries[rep_i]["_bb"]
-        best_gap = float("inf")
-        best_j = main_comp[0]
-        best_dxyz = (0.0, 0.0, 0.0)
+        aabb_ranked = []
         for j in main_comp:
             mbb = solid_summaries[j]["_bb"]
             dx = max(0.0, dbb.xmin - mbb.xmax, mbb.xmin - dbb.xmax)
             dy = max(0.0, dbb.ymin - mbb.ymax, mbb.ymin - dbb.ymax)
             dz = max(0.0, dbb.zmin - mbb.zmax, mbb.zmin - dbb.zmax)
-            g = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if g < best_gap:
-                best_gap = g
-                best_j = j
-                best_dxyz = (round(dx, 2), round(dy, 2), round(dz, 2))
+            aabb_ranked.append((math.sqrt(dx * dx + dy * dy + dz * dz), j, dx, dy, dz))
+        aabb_ranked.sort(key=lambda t: t[0])
+        best_gap = aabb_ranked[0][0]
+        best_j = aabb_ranked[0][1]
+        best_dxyz = (round(aabb_ranked[0][2], 2), round(aabb_ranked[0][3], 2), round(aabb_ranked[0][4], 2))
+        best_brep_gap = float("inf")
+        for _ag, j, _dx, _dy, _dz in aabb_ranked[:6]:
+            try:
+                dist_algo = BRepExtrema_DistShapeShape(solids[rep_i].wrapped, solids[j].wrapped)
+                if dist_algo.IsDone() and dist_algo.NbSolution() > 0:
+                    bg = float(dist_algo.Value())
+                    if bg < best_brep_gap:
+                        best_brep_gap = bg
+                        best_gap = bg
+                        best_j = j
+                        p1 = dist_algo.PointOnShape1(1)
+                        p2 = dist_algo.PointOnShape2(1)
+                        best_dxyz = (round(p2.X() - p1.X(), 2), round(p2.Y() - p1.Y(), 2), round(p2.Z() - p1.Z(), 2))
+            except Exception:
+                pass
         label = names[rep_i] if len(dc) == 1 else f"{names[rep_i]}(+{len(dc) - 1})"
         detached_info.append(
             f"{label} bbox=[x:{round(dbb.xmin,1)}..{round(dbb.xmax,1)},y:{round(dbb.ymin,1)}..{round(dbb.ymax,1)},z:{round(dbb.zmin,1)}..{round(dbb.zmax,1)}] "
-            f"gap={round(best_gap,2)}mm to {names[best_j]} dxyz={best_dxyz}"
+            f"brep_gap={round(best_gap,2)}mm to {names[best_j]} shift_dxyz={best_dxyz}"
         )
     issues.append({
         "sev": "err",
@@ -1042,13 +1059,20 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
     })
 if overlaps:
     worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
+    def _fmt_bb(idx):
+        b = solid_summaries[idx]["_bb"]
+        return f"[x:{round(b.xmin,1)}..{round(b.xmax,1)},y:{round(b.ymin,1)}..{round(b.ymax,1)},z:{round(b.zmin,1)}..{round(b.zmax,1)}]"
+    worst_desc = [
+        f"{o['pair'][0]}{_fmt_bb(o['indices'][0])}<->{o['pair'][1]}{_fmt_bb(o['indices'][1])}({o['overlap_ratio'] * 100:.1f}%)"
+        for o in worst
+    ]
     issues.append({
         "sev": "err",
         "code": "RIGID_BODY_INTERFERENCE",
         "targets": [f"{o['pair'][0]}<->{o['pair'][1]}" for o in worst],
         "fix": (
-            f"Rigid-body interpenetration (> {max_overlap * 100:.1f}%) on {len(overlaps)} pair(s), "
-            f"worst={worst}; separate or add clearances."
+            f"Rigid-body interpenetration (> {max_overlap * 100:.1f}%) on {len(overlaps)} pair(s): "
+            f"{'; '.join(worst_desc)}; subtract entering tenons/pins via exact .cut() (0 mm nominal clearance) or shorten/offset colliding parts."
         ),
     })
 

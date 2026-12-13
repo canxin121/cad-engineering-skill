@@ -23,12 +23,13 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
 
 ## Pilot A/B Results
 
-Evaluated on hard multi-part assemblies (`workbench` 39 parts, `chair_3_double_back` 28 parts, `over_the_door_hook` 21 parts, `bookshelf` 44 parts) and twisted/hollow lofted shells (`vase_wave_twist`, `vase_wave_shell`):
+Evaluated across **11 CadQuery tasks** (8 hard multi-part assemblies & twisted/hollow shells + 3 single-solid parts):
 
-| Agent / Model | Tasks | Baseline Pass | With-Skill Pass | Efficiency Impact |
-| :--- | :---: | :---: | :---: | :--- |
-| `codex` (`gpt-6-luna`, high) | 5 hard CadQuery tasks | `0 / 5` (0%) | **`5 / 5` (100%)** | `-34%` to `-69%` wall time, `-43%` to `-64%` input tokens |
-| `agy` (`gemini-4-neon-high`) | 3 hard CadQuery tasks | `1 / 3` (33%) | **`3 / 3` (100%)** | `-27%` avg time, `-20%` total tokens, `-34%` output tokens |
+| Agent / Model | Task Suite | Baseline Pass | With-Skill Pass | Efficiency Impact |
+| :--- | :--- | :---: | :---: | :--- |
+| `codex` (`gpt-6-luna`, high) | 8 hard tasks (`workbench`, `chair_3_double_back`, `coat_rack`, `over_the_door_hook`, `stool_tripod_bar`, `cnc_tv_stand_asym_media`, `vase_wave_twist`, `vase_wave_shell`) | `1 / 8` (12.5%) | **`8 / 8` (100%)** | Faster wall time (`-14%` to `-69%`), `-12%` to `-64%` input tokens |
+| `codex` (`gpt-6-luna`, high) | 3 easy single-solid tasks (`pen_holder`, `pegboard_tray`, `vase_amphora_soft`) | `3 / 3` (100%) | **`3 / 3` (100%)** | `-0.6%` avg time, `-12.5%` input tokens (`-44.5%` uncached) |
+| `agy` (`gemini-4-neon-high`) | 3 hard tasks (`bookshelf` 44p, `over_the_door_hook` 21p, `vase_wave_twist`) | `1 / 3` (33.3%) | **`3 / 3` (100%)** | `-27%` avg time, `-20%` total tokens, `-34%` output tokens |
 
 ---
 
