@@ -634,19 +634,26 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
             "fix": f"Ground-contact solids vary in zmin by {ground_zmin_spread} mm (>0.1 mm); align bottom contact plane.",
         })
 
-# Assembly coaxial cylindrical hole/pin pairing statistics (mode == "assembly" and len(solids) >= 2)
+# Assembly coaxial cylindrical hole/pin pairing & mating-hole alignment check (mode == "assembly" and len(solids) >= 2)
 coaxial_holes = None
+unpaired_mating_hole_details = []
 if mode == "assembly" and n_solids >= 2:
     try:
+        from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
         from OCP.GeomAbs import GeomAbs_Cylinder
+        from OCP.gp import gp_Pnt, gp_Vec
+        from OCP.TopAbs import TopAbs_REVERSED
 
-        cyl_faces = []
+        cyl_faces = []  # (s_idx, is_concave, is_full, rad, origin, adir, tmin, tmax, m1, m2)
         for s_idx, s in enumerate(solids):
             for f in s.Faces():
                 try:
                     surf = BRepAdaptor_Surface(f.wrapped)
                     if surf.GetType() != GeomAbs_Cylinder:
                         continue
+                    u0, u1 = float(surf.FirstUParameter()), float(surf.LastUParameter())
+                    v0, v1 = float(surf.FirstVParameter()), float(surf.LastVParameter())
+                    is_full = abs(u1 - u0) >= 5.5
                     cyl = surf.Cylinder()
                     rad = float(cyl.Radius())
                     ax = cyl.Axis()
@@ -654,6 +661,27 @@ if mode == "assembly" and n_solids >= 2:
                     d = ax.Direction()
                     origin = (float(loc.X()), float(loc.Y()), float(loc.Z()))
                     adir = (float(d.X()), float(d.Y()), float(d.Z()))
+
+                    is_concave = False
+                    if is_full and rad <= 20.0:
+                        um, vm = 0.5 * (u0 + u1), 0.5 * (v0 + v1)
+                        p = gp_Pnt()
+                        du, dv = gp_Vec(), gp_Vec()
+                        surf.D1(um, vm, p, du, dv)
+                        nrm = du.Crossed(dv)
+                        if nrm.Magnitude() >= 1e-12:
+                            if f.wrapped.Orientation() == TopAbs_REVERSED:
+                                nrm.Reverse()
+                            rx = p.X() - origin[0]
+                            ry = p.Y() - origin[1]
+                            rz = p.Z() - origin[2]
+                            pr = rx * adir[0] + ry * adir[1] + rz * adir[2]
+                            rvx, rvy, rvz = rx - pr * adir[0], ry - pr * adir[1], rz - pr * adir[2]
+                            is_concave = (rvx * nrm.X() + rvy * nrm.Y() + rvz * nrm.Z()) < 0.0
+
+                    t_a, t_b = min(v0, v1), max(v0, v1)
+                    m1 = (origin[0] + t_a * adir[0], origin[1] + t_a * adir[1], origin[2] + t_a * adir[2])
+                    m2 = (origin[0] + t_b * adir[0], origin[1] + t_b * adir[1], origin[2] + t_b * adir[2])
                     fbb = f.BoundingBox()
                     xs = (float(fbb.xmin), float(fbb.xmax))
                     ys = (float(fbb.ymin), float(fbb.ymax))
@@ -666,7 +694,7 @@ if mode == "assembly" and n_solids >= 2:
                     ]
                     tmin = min(projs)
                     tmax = max(projs)
-                    cyl_faces.append((s_idx, rad, origin, adir, tmin, tmax))
+                    cyl_faces.append((s_idx, is_concave, is_full, rad, origin, adir, tmin, tmax, m1, m2))
                 except Exception:
                     continue
 
@@ -674,19 +702,19 @@ if mode == "assembly" and n_solids >= 2:
         if n_cyl > 0:
             buckets = defaultdict(list)
             for c_idx, entry in enumerate(cyl_faces):
-                b_key = int(math.floor(entry[1] / 0.1))
+                b_key = int(math.floor(entry[3] / 0.1))
                 buckets[b_key].append(c_idx)
 
             coaxial_pairs = 0
             matched_cyls = set()
-            for a_idx, (s1, r1, o1, d1, t1_min, t1_max) in enumerate(cyl_faces):
+            for a_idx, (s1, _c1, _f1, r1, o1, d1, t1_min, t1_max, _m1a, _m1b) in enumerate(cyl_faces):
                 b_key = int(math.floor(r1 / 0.1))
                 len1 = max(0.0, t1_max - t1_min)
                 for nb_key in (b_key - 1, b_key, b_key + 1):
                     for b_idx in buckets.get(nb_key, ()):
                         if b_idx <= a_idx:
                             continue
-                        s2, r2, o2, d2, t2_min, t2_max = cyl_faces[b_idx]
+                        s2, _c2, _f2, r2, o2, d2, t2_min, t2_max, _m2a, _m2b = cyl_faces[b_idx]
                         if s1 == s2:
                             continue
                         if abs(r1 - r2) > 0.05:
@@ -715,10 +743,75 @@ if mode == "assembly" and n_solids >= 2:
                             matched_cyls.add(a_idx)
                             matched_cyls.add(b_idx)
 
+            # Check concave mating holes (r <= 12mm) whose mouth directly faces another solid
+            # without a coaxial hole or coaxial pin/tenon in that facing solid.
+            full_cyls_by_solid = defaultdict(list)
+            for entry in cyl_faces:
+                if entry[2] and entry[3] <= 20.0:
+                    full_cyls_by_solid[entry[0]].append(entry)
+
+            mating_hole_count = 0
+            for s1, is_c1, is_f1, r1, o1, d1, _t1a, _t1b, m1, m2 in cyl_faces:
+                if not (is_c1 and is_f1 and r1 <= 12.0):
+                    continue
+                p_neg = (m1[0] - 0.25 * d1[0], m1[1] - 0.25 * d1[1], m1[2] - 0.25 * d1[2])
+                p_pos = (m2[0] + 0.25 * d1[0], m2[1] + 0.25 * d1[1], m2[2] + 0.25 * d1[2])
+                facing_solids = set()
+                for pt in (p_neg, p_pos):
+                    vtx = BRepBuilderAPI_MakeVertex(gp_Pnt(*pt)).Vertex()
+                    for s2, bb2 in enumerate(bbs):
+                        if s2 == s1:
+                            continue
+                        if (
+                            bb2.xmin - 1.0 <= pt[0] <= bb2.xmax + 1.0
+                            and bb2.ymin - 1.0 <= pt[1] <= bb2.ymax + 1.0
+                            and bb2.zmin - 1.0 <= pt[2] <= bb2.zmax + 1.0
+                        ):
+                            if BRepExtrema_DistShapeShape(vtx, solids[s2].wrapped).Value() <= 0.6:
+                                facing_solids.add(s2)
+                if not facing_solids:
+                    continue
+                mating_hole_count += 1
+                partner_found = False
+                for s2 in facing_solids:
+                    for _s2, _c2, _f2, r2, o2, d2, _ta2, _tb2, _m2a, _m2b in full_cyls_by_solid.get(s2, ()):
+                        if abs(r1 - r2) > 0.5:
+                            continue
+                        dot = d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]
+                        if abs(dot) < 0.995:
+                            continue
+                        vx = o2[0] - o1[0]
+                        vy = o2[1] - o1[1]
+                        vz = o2[2] - o1[2]
+                        pr = vx * d1[0] + vy * d1[1] + vz * d1[2]
+                        px = vx - pr * d1[0]
+                        py = vy - pr * d1[1]
+                        pz = vz - pr * d1[2]
+                        if (px * px + py * py + pz * pz) <= (0.30 * 0.30):
+                            partner_found = True
+                            break
+                    if partner_found:
+                        break
+                if not partner_found:
+                    mc = (
+                        r4(0.5 * (m1[0] + m2[0])),
+                        r4(0.5 * (m1[1] + m2[1])),
+                        r4(0.5 * (m1[2] + m2[2])),
+                    )
+                    unpaired_mating_hole_details.append({
+                        "solid": solid_summaries[s1]["name"],
+                        "facing": [solid_summaries[s2]["name"] for s2 in sorted(facing_solids)],
+                        "r_mm": r4(r1),
+                        "center_mm": list(mc),
+                        "axis": [r4(d1[0]), r4(d1[1]), r4(d1[2])],
+                    })
+
             coaxial_holes = {
                 "cylinder_faces": n_cyl,
                 "coaxial_pairs": coaxial_pairs,
                 "unmatched_cylinders": n_cyl - len(matched_cyls),
+                "mating_holes": mating_hole_count,
+                "unpaired_mating_holes": len(unpaired_mating_hole_details),
             }
     except Exception:
         coaxial_holes = None
@@ -1041,6 +1134,23 @@ else:
             "targets": [var_name],
             "fix": f"STL export smoke test failed: {export_smoke.get('stl_error', 'empty file')}.",
         })
+
+if unpaired_mating_hole_details:
+    samples = []
+    for item in unpaired_mating_hole_details[:4]:
+        samples.append(
+            f"{item['solid']} hole r={item['r_mm']} at {item['center_mm']} axis {item['axis']} faces {item['facing']}"
+        )
+    issues.append({
+        "sev": "err",
+        "code": "MISALIGNED_MATING_HOLES",
+        "targets": sorted({item["solid"] for item in unpaired_mating_hole_details[:6]}),
+        "fix": (
+            f"{len(unpaired_mating_hole_details)} mating hole(s) open onto an adjacent solid with no coaxial "
+            f"hole or pin (e.g., {'; '.join(samples)}). Define each joint once as a shared (point, axis) list "
+            "and cut both mating solids from the same coordinates, and verify rail/member alignment."
+        ),
+    })
 
 set_phase("render")
 if render_svg:
