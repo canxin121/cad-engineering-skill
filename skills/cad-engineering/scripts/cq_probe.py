@@ -503,12 +503,18 @@ if n_solids > 1:
 
     for i, j in contact_candidates:
         gap, _, _ = cached_brep_dist(i, j)
-        if gap <= 1e-3:
+        _bi_c, _bj_c = bbs[i], bbs[j]
+        _ov_axes = (
+            (min(_bi_c.xmax, _bj_c.xmax) - max(_bi_c.xmin, _bj_c.xmin) > 0.5)
+            + (min(_bi_c.ymax, _bj_c.ymax) - max(_bi_c.ymin, _bj_c.ymin) > 0.5)
+            + (min(_bi_c.zmax, _bj_c.zmax) - max(_bi_c.zmin, _bj_c.zmin) > 0.5)
+        )
+        if gap <= 1e-3 and _ov_axes >= 2:
             adj[i].add(j)
             adj[j].add(i)
             flush_contacts += 1
             contact_pairs += 1
-        elif gap <= 0.25:
+        elif gap <= 0.25 and _ov_axes >= 2:
             adj[i].add(j)
             adj[j].add(i)
             clearance_pairs += 1
@@ -1108,7 +1114,7 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 _exp.Next()
             if not _sverts:
                 continue
-            _sfaces = []
+            _planes = []
             for _f in _s.Faces():
                 _ad = _BRepAdaptor_Surf2(_f.wrapped)
                 if _ad.GetType() != _GeomAbs_Plane:
@@ -1117,45 +1123,62 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 _nx, _ny, _nz = _ax.X(), _ax.Y(), _ax.Z()
                 if _f.wrapped.Orientation() == _TopAbs_REV2:
                     _nx, _ny, _nz = -_nx, -_ny, -_nz
-                if not (0.25 <= _nz <= 0.965):
-                    continue
-                _hn = math.hypot(_nx, _ny)
-                if _hn < 1e-6:
-                    continue
-                _ux, _uy = _nx / _hn, _ny / _hn
                 _fverts = []
                 _fexp = _TopExp_Exp(_f.wrapped, _TopAbs_VTX)
                 while _fexp.More():
                     _pt = _BRep_Tool.Pnt_s(_TopoDS.Vertex_s(_fexp.Current()))
                     _fverts.append((_pt.X(), _pt.Y(), _pt.Z()))
                     _fexp.Next()
-                if len(_fverts) < 3:
+                if len(_fverts) >= 3:
+                    _planes.append(((_nx, _ny, _nz), _fverts))
+            _sfaces = []
+            for (_nx, _ny, _nz), _fv in _planes:
+                if not (0.25 <= _nz <= 0.965):
                     continue
-                _svals = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _fverts]
+                _hn = math.hypot(_nx, _ny)
+                if _hn < 1e-6:
+                    continue
+                _ux, _uy = _nx / _hn, _ny / _hn
+                _svals = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _fv]
                 _run = max(_svals) - min(_svals)
                 if _run < 150.0:
                     continue
                 _send = max(_svals)
-                _zend = min(_vz for (_, _, _vz), _sv in zip(_fverts, _svals) if _sv >= _send - 5.0)
-                _sfaces.append((_ux, _uy, _run, _send, _zend))
-            for _ux, _uy, _run, _send, _zend in _sfaces:
-                if any(_ux * _oux + _uy * _ouy < -0.7 for _oux, _ouy, _, _, _ in _sfaces):
+                _zend = min(_vz for (_, _, _vz), _sv in zip(_fv, _svals) if _sv >= _send - 5.0)
+                _sfaces.append(((_nx, _ny, _nz), _ux, _uy, _run, _send, _zend))
+            for _nslope, _ux, _uy, _run, _send, _zend in _sfaces:
+                if any(_ux * _oux + _uy * _ouy < -0.7 for _, _oux, _ouy, _, _, _ in _sfaces):
                     continue
                 _max_lip_z = max((_vz for _vx, _vy, _vz in _sverts if _vx * _ux + _vy * _uy >= _send - 2.0), default=_zend)
                 _lip_h = _max_lip_z - _zend
                 if _lip_h < 12.0:
-                    _sloped_hits.append((_si, round(_run, 1), round(_lip_h, 1)))
+                    _sloped_hits.append((_si, f"slope_run={_run:.1f}mm, front_lip={_lip_h:.1f}mm<12mm"))
+                    break
+                _best_ang = None
+                for (_hnx, _hny, _hnz), _hfv in _planes:
+                    if _hnx * _ux + _hny * _uy >= -0.1:
+                        continue
+                    _hs = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _hfv]
+                    _hz = [_vz for _, _, _vz in _hfv]
+                    if max(_hs) < _send - 2.0 or max(_hz) < _zend + 10.0 or min(_hz) > _zend + 5.0:
+                        continue
+                    _dot = max(-1.0, min(1.0, _nslope[0] * _hnx + _nslope[1] * _hny + _nslope[2] * _hnz))
+                    _ang = 180.0 - math.degrees(math.acos(_dot))
+                    if _best_ang is None or _ang < _best_ang:
+                        _best_ang = _ang
+                if _best_ang is not None and _best_ang > 95.0:
+                    _sloped_hits.append((_si, f"obtuse_lip_angle={_best_ang:.1f}deg>95deg"))
                     break
         if _sloped_hits:
-            _sdesc = [f"{names[h[0]]}(slope_run={h[1]}mm, front_lip={h[2]}mm<12mm)" for h in _sloped_hits[:4]]
+            _sdesc = [f"{names[h[0]]}({h[1]})" for h in _sloped_hits[:4]]
             issues.append({
                 "sev": "err",
                 "code": "SLOPED_REST_NO_RETENTION_LIP",
                 "targets": [names[h[0]] for h in _sloped_hits[:6]],
                 "fix": (
-                    f"Long sloped resting surface missing an upward-protruding front retention lip at its downhill end: "
-                    f"{'; '.join(_sdesc)}; turn the 2D profile vertically UPWARD by >=25-35 mm at the low/downhill end "
-                    "of the slope so resting items cannot slide off under gravity."
+                    f"Sloped resting surface has missing or obtuse-angle front retention lip at its downhill end: "
+                    f"{'; '.join(_sdesc)}; make the inner catching wall rise >=25-35 mm at a PERPENDICULAR (90 deg) "
+                    "or ACUTE/VERTICAL (<=90 deg) interior angle to the sloped plane (NEVER an obtuse >95 deg outward ramp)."
                 ),
             })
     except Exception:
