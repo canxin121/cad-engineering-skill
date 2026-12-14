@@ -749,6 +749,8 @@ if mode == "assembly" and n_solids >= 2:
                             coaxial_pairs += 1
                             matched_cyls.add(a_idx)
                             matched_cyls.add(b_idx)
+                            coax_fastener_adj[s1].add(s2)
+                            coax_fastener_adj[s2].add(s1)
 
             # Check concave mating holes (r <= 12mm) whose mouth directly faces another solid
             # without a coaxial hole or coaxial pin/tenon in that facing solid.
