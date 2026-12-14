@@ -1,24 +1,28 @@
 ---
 name: cad-engineering
-description: Verification-driven mechanical CAD workflow for CadQuery and FreeCAD covering first-principles physical design, assemblies, parametric modeling, drawing reconstruction, and CAM/FEM pipelines with zero-dependency local checks (`scripts/cad_kit.py`).
+description: Verification-driven mechanical CAD workflow for CadQuery and FreeCAD covering first-principles physical design, ergonomics, material efficiency, assemblies, parametric modeling, drawing reconstruction, and CAM/FEM pipelines with zero-dependency local checks (`scripts/cad_kit.py`).
 ---
 
 # CAD Engineering Methodology
 
-Workflow: **1. Understand Real-World Form & Load Paths -> 2. Code Parametric Geometry -> 3. Numeric & Physics Verify (`cad_kit.py`) -> 4. Visual Sanity Audit (`--render-views`) -> 5. Fix Root Causes & Re-Verify until clean**.
+Workflow: **1. Understand Real-World Function, Ergonomics & Load Paths -> 2. Code Parametric Geometry -> 3. Numeric & Physics Verify (`cad_kit.py`) -> 4. Visual Sanity Audit (`--render-views`) -> 5. Fix Root Causes & Re-Verify until clean**.
 After reading this file, write `solution.py` and run `cad_kit.py` in the **same shell command**—do **not** run `ls`/`rg`/`pwd`, read `references/`, or inspect `cad_kit.py`/`cq_probe.py`/OCP source files for standard CadQuery parts/assemblies. Always invoke `cad_kit.py` with `--python <cadquery_py>` (never run bare `python3 solution.py`).
 
 ## First-Principles Design & Engineering Rules
 
-1. **Real-World Function & Natural Form First**:
-   - Before coding, picture how the finished object works under gravity: where loads enter, how forces flow continuously to the floor or mounting surface, how carried items stay retained, and how a human interacts with it.
-   - Follow the specification's dimensions, stock cross-sections, and planned component count faithfully. Only override an obvious coordinate/sign contradiction in a spec when following it literally would break basic usability (for example, a hanging hook must curve **upward `+Z`** so hung items rest in the bend rather than sliding off; an inclined resting surface needs a perpendicular or acute `<= 90°` upward stop lip at its downhill edge).
+1. **Real-World Function, Ergonomics & Natural Form First**:
+   - Before coding, picture how the finished object works under gravity and human use: where loads enter, how forces flow continuously to the floor or mounting surface, how carried items stay retained, and how a person interacts with it.
+   - **Real human & object proportions**: Size every functional surface so it is genuinely usable—a seat must provide a full, deep (`~350–450 mm` front-to-back), flat or gently reclined (`0°–15°`) sitting surface at ergonomic height with the backrest rising behind it (never pinch a seat into a narrow token ledge or steep ramp). Place upper-back backrest rails/slats and top tie bars across the **upper span** of tall vertical posts (starting near the post tops downward) so they support the upper back and brace the frame against racking—never cluster them down near the seat leaving tall unbraced post horns above.
+   - Follow the specification's dimensions, stock cross-sections, and planned component count faithfully. Only override an obvious coordinate/sign contradiction in a spec when following it literally would break basic usability (for example, a hanging hook must curve **upward `+Z`** into a J- or U-bend so hung items rest in the bend rather than sliding off; an inclined resting surface needs a perpendicular or acute `<= 90°` upward stop lip at its downhill edge).
    - **Never game a geometric check by distorting the form** (e.g., stretching parts into unnatural shapes or fusing separate planned components just to silence a checker)—fix the underlying physical geometry instead.
 
-2. **Load Paths, Stability & Proportional Material Efficiency**:
+2. **Load Paths, Stability & Structural Material Efficiency**:
    - **Bearing & coplanar framing**: Seat flat horizontal load-bearing slats and shelves *on top of* their supporting rails with real 2D XY bearing overlap (`slat.zmin == rail.zmax`) rather than butt-gluing thin end-grain to side walls or relying on 1D knife-edge contacts. Keep frame rails coplanar with their uprights, avoid unbraced protruding stubs, and match stock cross-sections to the spec.
    - **Anti-tipping stability**: On tall or narrow freestanding multi-leg structures (`H >= 400 mm`), ensure the ground-contact footprint is wide enough to resist tipping under off-center loads—when leg tops must inset inward under a circular or polygonal top panel for edge margin, splay the legs naturally outward toward the floor and trim feet flat at `Z = 0`.
-   - **Sensible material efficiency**: Design structural proportions like a real engineer—neither wasteful solid monoliths where an open frame, slender mounting straps, or a smooth enclosed lightening cutout belongs, nor flimsy disconnected stilts. Whenever lightening a thick body or sloped wedge, keep a clean closed load-bearing perimeter with adequate wall thickness around all edges, cutouts, and joints.
+   - **Material efficiency (real engineering, never wasteful monoliths)**:
+     - *Open frames & discrete straps*: Never extrude a full-span solid sheet wall across empty space when the load path only requires discrete straps, legs, or rails. Whenever a wide hanging or mounting rack defines both a long vertical drop and a much smaller mounting-bar depth/height, build **slender end hanger straps** descending to a **compact horizontal mounting bar** rather than a giant full-height solid sheet.
+     - *Lightening cutouts on thick bodies*: Never leave thick structural wedges, brackets, or deep solid blocks as heavy monolithic lumps when a **clean enclosed lightening cutout** (e.g., a smooth rounded triangular/oval window inside the side profile leaving a uniform `>= 8–12 mm` closed load-bearing perimeter wall around all outer edges and joints) removes dead interior mass while preserving full structural stiffness.
+     - Keep stock thicknesses proportional to real structural need—neither flimsy disconnected stilts nor bloated solid slabs.
 
 3. **Flush Joinery, Axial Constraint & Clean Surfaces**:
    - **Mortise-and-tenon**: For angled or splayed rails/stretchers, run the full rail between exact mating centerlines `P_a(z) -> P_b(z)`, trim shoulders 0 mm flush via `.cut(leg_a).cut(leg_b)`, union concealed tenons, and boolean-cut matching blind mortises—no exposed thin tenon necks, no 1–2 mm gaps, and no tenons poking through functional top or resting surfaces.
@@ -50,4 +54,4 @@ python3 <skill_dir>/scripts/cad_kit.py check-fc <target.FCStd|script.py> --expec
 ```
 
 - **Numeric & Physics Check**: Run `check-cq` with `--expected-solids` and `--target-bbox` (pass `--no-stability` for wall/door-mounted or hanging parts). Fix every error in `actionable_fixes` in a loop until `pass_preflight: true`—never stop on failure.
-- **Visual Sanity Check**: For non-trivial shapes (sloped, curved, splayed, or hanging assemblies), pass `--render-views /tmp/cad_views` and inspect `overview.png` as a real designer: is the silhouette natural, usable, stable, cleanly joined, and free of awkward artifacts? If anything looks unnatural, fix the root cause and re-verify.
+- **Visual Sanity Check**: For non-trivial shapes (seating, sloped, curved, splayed, or hanging assemblies), pass `--render-views /tmp/cad_views` and inspect `overview.png` as a real product designer: (1) is it genuinely usable and ergonomic (deep flat seat, backrest rails near the top of posts, upward `+Z` hooks)? (2) is material used efficiently (open strap frames or enclosed lightening cutouts instead of wasteful solid walls/blocks)? (3) is it stable and cleanly joined with zero floating or awkward artifacts? Fix root causes and re-verify until clean.

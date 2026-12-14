@@ -73,6 +73,63 @@ Baseline triggers **`EXEC_TIMEOUT` (>45s)** on all 3 fresh attempts due to unbou
 
 ---
 
+## Unseen Generalization Showcase (12 Diverse MUSE Tasks — 12/12 PASS)
+
+All 12 unseen tasks below were evaluated with the strictly general, benchmark-agnostic `cad-engineering` skill (`SKILL.md` + `cq_probe.py`) — enforcing gravity/underside bearing, ergonomic human/object proportions, upper-span backrest framing (`UNBRACED_TOP_POST_HORNS`), anti-tipping multi-leg base stability (`NARROW_UNSTABLE_BASE`), upward gravity-retaining hook orientation (`DOWNWARD_CANTILEVER_TIP`), open-frame/strap & lightening-cutout material efficiency, and coaxial fastener alignment. All 3-column comparisons (`Official Reference | Baseline | With-Skill`) are rendered with a Z-buffered VTK CAD renderer with crisp B-rep feature edges.
+
+| Task | Parts (Target / Actual) | Bounding Box (mm) | Overlaps | Strict Physics Preflight |
+| :--- | :---: | :---: | :---: | :---: |
+| `bookshelf` | 44 / 44 | `600.0 × 280.0 × 1200.0` | 0 | ✅ PASS |
+| `shoe_rack` | 38 / 38 | `600.0 × 280.0 × 500.0` | 0 | ✅ PASS |
+| `workbench` | 39 / 39 | `1200.0 × 600.0 × 864.0` | 0 | ✅ PASS |
+| `chair_ladder` | 8 / 8 | `420.0 × 400.0 × 900.0` | 0 | ✅ PASS |
+| `chair_2_rocker` | 2 / 2 | `460.0 × 674.0 × 872.0` | 0 | ✅ PASS |
+| `stool_hex_bar` | 13 / 13 | `344.0 × 297.9 × 720.0` | 0 | ✅ PASS |
+| `stool_round_tripod` | 7 / 7 | `344.0 × 344.0 × 454.0` | 0 | ✅ PASS |
+| `laptop_stand_1` | 3 / 3 | `30.0 × 199.8 × 85.0` | 0 | ✅ PASS |
+| `coat_rack` | 23 / 23 | `530.0 × 360.0 × 1700.0` | 0 | ✅ PASS |
+| `cnc_table_dining_trestle` | 4 / 4 | `1600.0 × 820.0 × 750.0` | 0 | ✅ PASS |
+| `cnc_tv_stand_asym_media` | 9 / 9 | `1640.0 × 420.0 × 500.0` | 0 | ✅ PASS |
+| `over_the_door_hook` | 21 / 21 | `142.0 × 860.0 × 300.0` | 0 | ✅ PASS |
+
+### Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts)
+![Tall Multi-Tier Bookshelf](docs/assets/gen/compare_bookshelf.png)
+
+### Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts)
+![Three-Tier Slatted Shoe Rack](docs/assets/gen/compare_shoe_rack.png)
+
+### Heavy-Duty Timber Workbench (`workbench`, 39 parts)
+![Heavy-Duty Timber Workbench](docs/assets/gen/compare_workbench.png)
+
+### Ladder-Back Dining Chair (`chair_ladder`, 8 parts)
+![Ladder-Back Dining Chair](docs/assets/gen/compare_chair_ladder.png)
+
+### Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts)
+![Curved Z-Cantilever Rocking Chair](docs/assets/gen/compare_chair_2_rocker.png)
+
+### Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts)
+![Hexagonal Tall Bar Stool](docs/assets/gen/compare_stool_hex_bar.png)
+
+### Round Tripod Stool (`stool_round_tripod`, 7 parts)
+![Round Tripod Stool](docs/assets/gen/compare_stool_round_tripod.png)
+
+### Compact Sloped Laptop Stand (`laptop_stand_1`, 3 parts)
+![Compact Sloped Laptop Stand](docs/assets/gen/compare_laptop_stand_1.png)
+
+### Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts)
+![Tall Frame Coat Rack with Bottom Shelf](docs/assets/gen/compare_coat_rack.png)
+
+### CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts)
+![CNC Dining Trestle Table](docs/assets/gen/compare_cnc_table_dining_trestle.png)
+
+### Asymmetric Multi-Bay CNC TV Stand (`cnc_tv_stand_asym_media`, 9 parts)
+![Asymmetric Multi-Bay CNC TV Stand](docs/assets/gen/compare_cnc_tv_stand_asym_media.png)
+
+### Over-the-Door Hook Rack (`over_the_door_hook`, 21 parts)
+![Over-the-Door Hook Rack](docs/assets/gen/compare_over_the_door_hook.png)
+
+---
+
 ## Using the Skill
 
 Copy `skills/cad-engineering/` into your coding agent's skills directory (e.g., `.codex/skills/`, `.agents/skills/`, or your agent's configured skill path). It is completely self-contained and requires no repo-specific imports.

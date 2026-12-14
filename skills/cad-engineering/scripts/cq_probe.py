@@ -1029,6 +1029,34 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 "where gravity slides carried items off the tip; curve each hook/arm UPWARD (+Z) into a J- or U-bend so the distal free tip and end cap terminate at the upper (+Z) end and retain loads under gravity."
             ),
         })
+    # Detect tall parallel vertical posts whose top section sticks up unbraced far above the highest connecting rail/slat
+    _top_posts = [
+        i for i in range(n_solids)
+        if bbs[i].zlen >= 500.0
+        and max(bbs[i].xlen, bbs[i].ylen) <= 120.0
+        and bbs[i].zmax >= bb.zmax - 5.0
+    ]
+    if len(_top_posts) >= 2:
+        _top_post_set = set(_top_posts)
+        _connecting_zmax = None
+        for i in range(n_solids):
+            if i in _top_post_set:
+                continue
+            if len(adj[i] & _top_post_set) >= 2:
+                _connecting_zmax = bbs[i].zmax if _connecting_zmax is None else max(_connecting_zmax, bbs[i].zmax)
+        if _connecting_zmax is not None:
+            _horn_h = bb.zmax - _connecting_zmax
+            if _horn_h > 120.0 and _horn_h > 0.18 * bb.zlen:
+                issues.append({
+                    "sev": "err",
+                    "code": "UNBRACED_TOP_POST_HORNS",
+                    "targets": [names[i] for i in _top_posts[:6]],
+                    "fix": (
+                        f"Tall vertical posts {[names[i] for i in _top_posts[:4]]} extend {_horn_h:.1f} mm above the highest connecting rail "
+                        f"(zmax={_connecting_zmax:.1f} vs post top {bb.zmax:.1f}), leaving tall unbraced horns and poor upper-frame support; "
+                        "position the upper backrest slats / top tie rails across the upper span of the posts starting near the top downward."
+                    ),
+                })
     unsupported_slats = []
     for i in range(n_solids):
         if i in hanging_solids:
