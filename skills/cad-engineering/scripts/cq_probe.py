@@ -642,6 +642,7 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
 
 # Assembly coaxial cylindrical hole/pin pairing & mating-hole alignment check (mode == "assembly" and len(solids) >= 2)
 coaxial_holes = None
+coax_fastener_adj = defaultdict(set)
 unpaired_mating_hole_details = []
 if mode == "assembly" and n_solids >= 2:
     try:
@@ -795,6 +796,8 @@ if mode == "assembly" and n_solids >= 2:
                         pz = vz - pr * d1[2]
                         if (px * px + py * py + pz * pz) <= (0.30 * 0.30):
                             partner_found = True
+                            coax_fastener_adj[s1].add(s2)
+                            coax_fastener_adj[s2].add(s1)
                             break
                     if partner_found:
                         break
@@ -991,7 +994,7 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
             "targets": [names[i] for i in hanging_solids[:8]],
             "fix": (
                 f"Gravity-unsupported hanging solid(s): {'; '.join(h_desc)} only contact neighbors above their top face "
-                "with zero side/end or underside support; extend beam/rail ends flush into their mating uprights/supports."
+                "with zero side/end or underside support; extend beam/rail ends flush into mating uprights/supports, or—for hanging hooks/pegs—curve the hook UPWARD (+Z) so items and end caps rest above the bend rather than hanging downward (-Z)."
             ),
         })
     unsupported_slats = []
@@ -1001,7 +1004,7 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
         bi = bbs[i]
         if bi.zmin <= z_floor_chk + 1.0 or bi.zlen < 0.5:
             continue
-        if not (bi.xlen >= 1.5 * bi.zlen and bi.ylen >= 1.5 * bi.zlen and min(bi.xlen, bi.ylen) < 100.0):
+        if not (bi.xlen >= 1.5 * bi.zlen and bi.ylen >= 1.5 * bi.zlen and min(bi.xlen, bi.ylen) < 100.0 and max(bi.xlen, bi.ylen) >= 80.0):
             continue
         has_bearing = False
         for j in adj[i]:
@@ -1013,6 +1016,17 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
             if ox > 1.0 and oy > 1.0:
                 has_bearing = True
                 break
+        if not has_bearing:
+            _tall_fastened = sum(1 for j in coax_fastener_adj[i] if bbs[j].zlen > 2.5 * bi.zlen)
+            _tall_nbrs = sum(1 for j in adj[i] if bbs[j].zlen > 3.0 * bi.zlen)
+            _bears_above = any(
+                bbs[j].zmin >= bi.zmax - 0.5
+                and (min(bi.xmax, bbs[j].xmax) - max(bi.xmin, bbs[j].xmin)) > 1.0
+                and (min(bi.ymax, bbs[j].ymax) - max(bi.ymin, bbs[j].ymin)) > 1.0
+                for j in adj[i]
+            )
+            if _tall_fastened >= 2 or (_bears_above and _tall_nbrs >= 2):
+                has_bearing = True
         if not has_bearing:
             unsupported_slats.append(i)
     if unsupported_slats:
@@ -1181,6 +1195,57 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                     "or ACUTE/VERTICAL (<=90 deg) interior angle to the sloped plane (NEVER an obtuse >95 deg outward ramp)."
                 ),
             })
+    except Exception:
+        pass
+    try:
+        from OCP.BRep import BRep_Tool as _BRep_Tool_Base
+        from OCP.TopAbs import TopAbs_VERTEX as _TopAbs_VTX_Base
+        from OCP.TopExp import TopExp_Explorer as _TopExp_Base
+        from OCP.TopoDS import TopoDS as _TopoDS_Base
+
+        if bb.zlen >= 400.0 and n_solids >= 3:
+            _g_solids = [i for i in range(n_solids) if bbs[i].zmin <= z_floor_chk + 2.0]
+            if len(_g_solids) >= 3:
+                _g_xy = []
+                for _gi in _g_solids:
+                    _gexp = _TopExp_Base(solids[_gi].wrapped, _TopAbs_VTX_Base)
+                    while _gexp.More():
+                        _gp = _BRep_Tool_Base.Pnt_s(_TopoDS_Base.Vertex_s(_gexp.Current()))
+                        if _gp.Z() <= z_floor_chk + 5.0:
+                            _g_xy.append((_gp.X(), _gp.Y()))
+                        _gexp.Next()
+                _top_cut = bb.zmax - min(60.0, 0.15 * bb.zlen)
+                _t_xy = []
+                for _si in range(n_solids):
+                    if bbs[_si].zmax < _top_cut:
+                        continue
+                    _texp = _TopExp_Base(solids[_si].wrapped, _TopAbs_VTX_Base)
+                    while _texp.More():
+                        _tp = _BRep_Tool_Base.Pnt_s(_TopoDS_Base.Vertex_s(_texp.Current()))
+                        if _tp.Z() >= _top_cut:
+                            _t_xy.append((_tp.X(), _tp.Y()))
+                        _texp.Next()
+                if len(_g_xy) >= 3 and len(_t_xy) >= 3:
+                    _bx = max(p[0] for p in _g_xy) - min(p[0] for p in _g_xy)
+                    _by = max(p[1] for p in _g_xy) - min(p[1] for p in _g_xy)
+                    _cx = 0.5 * (max(p[0] for p in _t_xy) + min(p[0] for p in _t_xy))
+                    _cy = 0.5 * (max(p[1] for p in _t_xy) + min(p[1] for p in _t_xy))
+                    _r_base = max(math.hypot(p[0] - _cx, p[1] - _cy) for p in _g_xy)
+                    _r_top = max(math.hypot(p[0] - _cx, p[1] - _cy) for p in _t_xy)
+                    _slender = bb.zlen / max(1.0, min(_bx, _by))
+                    if _slender >= 1.5 and _r_top > 50.0 and _r_base < 0.78 * _r_top:
+                        issues.append({
+                            "sev": "err",
+                            "code": "NARROW_UNSTABLE_BASE",
+                            "targets": [names[i] for i in _g_solids[:6]],
+                            "fix": (
+                                f"Tall freestanding multi-leg assembly (H={bb.zlen:.1f}mm, base_span={_bx:.1f}x{_by:.1f}mm, "
+                                f"ground_radius={_r_base:.1f}mm vs top_radius={_r_top:.1f}mm, ratio={_r_base/_r_top:.2f}<0.78) "
+                                "is tip-prone under off-center loading; splay the legs outward (~4-10 deg) from inset top "
+                                "sockets so ground feet expand to >=82-95% of top-deck outer radius (within target overall bbox) "
+                                "and trim leg bottoms flat at z=0."
+                            ),
+                        })
     except Exception:
         pass
 if overlaps:
