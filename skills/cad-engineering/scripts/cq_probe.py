@@ -1090,6 +1090,76 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
             })
     except Exception:
         pass
+    try:
+        from OCP.BRep import BRep_Tool as _BRep_Tool
+        from OCP.BRepAdaptor import BRepAdaptor_Surface as _BRepAdaptor_Surf2
+        from OCP.GeomAbs import GeomAbs_Plane as _GeomAbs_Plane
+        from OCP.TopAbs import TopAbs_REVERSED as _TopAbs_REV2, TopAbs_VERTEX as _TopAbs_VTX
+        from OCP.TopExp import TopExp_Explorer as _TopExp_Exp
+        from OCP.TopoDS import TopoDS as _TopoDS
+
+        _sloped_hits = []
+        for _si, _s in enumerate(solids):
+            _sverts = []
+            _exp = _TopExp_Exp(_s.wrapped, _TopAbs_VTX)
+            while _exp.More():
+                _pt = _BRep_Tool.Pnt_s(_TopoDS.Vertex_s(_exp.Current()))
+                _sverts.append((_pt.X(), _pt.Y(), _pt.Z()))
+                _exp.Next()
+            if not _sverts:
+                continue
+            _sfaces = []
+            for _f in _s.Faces():
+                _ad = _BRepAdaptor_Surf2(_f.wrapped)
+                if _ad.GetType() != _GeomAbs_Plane:
+                    continue
+                _ax = _ad.Plane().Axis().Direction()
+                _nx, _ny, _nz = _ax.X(), _ax.Y(), _ax.Z()
+                if _f.wrapped.Orientation() == _TopAbs_REV2:
+                    _nx, _ny, _nz = -_nx, -_ny, -_nz
+                if not (0.25 <= _nz <= 0.965):
+                    continue
+                _hn = math.hypot(_nx, _ny)
+                if _hn < 1e-6:
+                    continue
+                _ux, _uy = _nx / _hn, _ny / _hn
+                _fverts = []
+                _fexp = _TopExp_Exp(_f.wrapped, _TopAbs_VTX)
+                while _fexp.More():
+                    _pt = _BRep_Tool.Pnt_s(_TopoDS.Vertex_s(_fexp.Current()))
+                    _fverts.append((_pt.X(), _pt.Y(), _pt.Z()))
+                    _fexp.Next()
+                if len(_fverts) < 3:
+                    continue
+                _svals = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _fverts]
+                _run = max(_svals) - min(_svals)
+                if _run < 150.0:
+                    continue
+                _send = max(_svals)
+                _zend = min(_vz for (_, _, _vz), _sv in zip(_fverts, _svals) if _sv >= _send - 5.0)
+                _sfaces.append((_ux, _uy, _run, _send, _zend))
+            for _ux, _uy, _run, _send, _zend in _sfaces:
+                if any(_ux * _oux + _uy * _ouy < -0.7 for _oux, _ouy, _, _, _ in _sfaces):
+                    continue
+                _max_lip_z = max((_vz for _vx, _vy, _vz in _sverts if _vx * _ux + _vy * _uy >= _send - 2.0), default=_zend)
+                _lip_h = _max_lip_z - _zend
+                if _lip_h < 12.0:
+                    _sloped_hits.append((_si, round(_run, 1), round(_lip_h, 1)))
+                    break
+        if _sloped_hits:
+            _sdesc = [f"{names[h[0]]}(slope_run={h[1]}mm, front_lip={h[2]}mm<12mm)" for h in _sloped_hits[:4]]
+            issues.append({
+                "sev": "err",
+                "code": "SLOPED_REST_NO_RETENTION_LIP",
+                "targets": [names[h[0]] for h in _sloped_hits[:6]],
+                "fix": (
+                    f"Long sloped resting surface missing an upward-protruding front retention lip at its downhill end: "
+                    f"{'; '.join(_sdesc)}; turn the 2D profile vertically UPWARD by >=25-35 mm at the low/downhill end "
+                    "of the slope so resting items cannot slide off under gravity."
+                ),
+            })
+    except Exception:
+        pass
 if overlaps:
     worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
     worst_desc = []
