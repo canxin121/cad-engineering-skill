@@ -37,9 +37,9 @@ Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` 
 
 ---
 
-## Visual Case Studies: Baseline vs. With-Skill
+## Visual Case Studies: Official Reference vs. Baseline vs. With-Skill
 
-Side-by-side 3D shaded renders (VTK Z-buffered Shaded-with-Edges) from the MUSE 106-task evaluation. On the **Baseline (left)**, solids flagged by geometric verification (floating/disconnected parts or rigid-body collisions) are highlighted in **red**; on **With-Skill (right)**, every model is watertight, manifold, symmetric, properly connected, and free of interference or misaligned mating holes.
+Three-column 3D comparisons from the MUSE 106-task evaluation: **MUSE Official Reference (left)** (ground-truth STEP renders from [`dongxiaoyu/MUSE`](https://huggingface.co/datasets/dongxiaoyu/MUSE)), **Baseline (center)** with solids flagged by geometric verification (floating/disconnected parts or rigid-body collisions) highlighted in **red**, and **With-Skill (right)** (VTK Z-buffered Shaded-with-Edges)—every generated model is watertight, manifold, symmetric, properly connected, and free of interference or misaligned mating holes.
 
 ### 1. Symmetric Multi-Part Assembly & Coaxial Joinery (`chair_3_double_back`, 28 parts)
 
