@@ -988,6 +988,108 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 "with zero side/end or underside support; extend beam/rail ends flush into their mating uprights/supports."
             ),
         })
+    unsupported_slats = []
+    for i in range(n_solids):
+        if i in hanging_solids:
+            continue
+        bi = bbs[i]
+        if bi.zmin <= z_floor_chk + 1.0 or bi.zlen < 0.5:
+            continue
+        if not (bi.xlen >= 1.5 * bi.zlen and bi.ylen >= 1.5 * bi.zlen and min(bi.xlen, bi.ylen) < 100.0):
+            continue
+        has_bearing = False
+        for j in adj[i]:
+            bj = bbs[j]
+            if bj.zmin >= bi.zmin - 1.0 or bj.zmax < bi.zmin - 0.5:
+                continue
+            ox = min(bi.xmax, bj.xmax) - max(bi.xmin, bj.xmin)
+            oy = min(bi.ymax, bj.ymax) - max(bi.ymin, bj.ymin)
+            if ox > 1.0 and oy > 1.0:
+                has_bearing = True
+                break
+        if not has_bearing:
+            unsupported_slats.append(i)
+    if unsupported_slats:
+        u_desc = [f"{names[i]}{_fmt_bb(i)}" for i in unsupported_slats[:6]]
+        issues.append({
+            "sev": "err",
+            "code": "UNSUPPORTED_HORIZONTAL_SLAT",
+            "targets": [names[i] for i in unsupported_slats[:8]],
+            "fix": (
+                f"Flat horizontal slat(s)/bearer(s) with zero underside bearing support: {'; '.join(u_desc)} "
+                "(only butt-touching vertical side walls); seat flat horizontal slats ON TOP of supporting rails/legs "
+                "(slat.zmin == rail.zmax with >=10 mm XY bearing overlap) or mortise/tenon bearers into posts."
+            ),
+        })
+    try:
+        from OCP.BRepAdaptor import BRepAdaptor_Surface as _BRepAdaptor_Surface
+        from OCP.GeomAbs import GeomAbs_Cylinder as _GeomAbs_Cylinder
+        from OCP.TopAbs import TopAbs_REVERSED as _TopAbs_REVERSED
+
+        _pins, _bores = [], []
+        for _si, _s in enumerate(solids):
+            for _f in _s.Faces():
+                _ad = _BRepAdaptor_Surface(_f.wrapped)
+                if _ad.GetType() != _GeomAbs_Cylinder:
+                    continue
+                _cyl = _ad.Cylinder()
+                _r = _cyl.Radius()
+                _ax = _cyl.Axis()
+                _loc = _ax.Location()
+                _d = _ax.Direction()
+                _span = abs(math.degrees(_ad.LastUParameter() - _ad.FirstUParameter()))
+                _rec = (_si, _r, (_loc.X(), _loc.Y(), _loc.Z()), (_d.X(), _d.Y(), _d.Z()), _span)
+                if _f.wrapped.Orientation() == _TopAbs_REVERSED:
+                    _bores.append(_rec)
+                else:
+                    _pins.append(_rec)
+
+        def _coax(_r1, _l1, _d1, _r2, _l2, _d2, _rtol=1.5):
+            if abs(_r1 - _r2) > _rtol:
+                return False
+            if abs(_d1[0] * _d2[0] + _d1[1] * _d2[1] + _d1[2] * _d2[2]) < 0.995:
+                return False
+            _vx, _vy, _vz = _l1[0] - _l2[0], _l1[1] - _l2[1], _l1[2] - _l2[2]
+            _pr = _vx * _d2[0] + _vy * _d2[1] + _vz * _d2[2]
+            _px, _py, _pz = _vx - _pr * _d2[0], _vy - _pr * _d2[1], _vz - _pr * _d2[2]
+            return math.sqrt(_px * _px + _py * _py + _pz * _pz) < 1.0
+
+        _bgroups = []
+        for _si, _r, _loc, _d, _span in _bores:
+            _placed = False
+            for _g in _bgroups:
+                if _g[0] == _si and _coax(_r, _loc, _d, _g[1], _g[2], _g[3], _rtol=0.5):
+                    _g[4].append(_span)
+                    _placed = True
+                    break
+            if not _placed:
+                _bgroups.append([_si, _r, _loc, _d, [_span]])
+
+        _broken_bores = []
+        for _si, _r, _loc, _d, _spans in _bgroups:
+            _tot = sum(_spans)
+            if _tot < 350.0 and any(
+                _psi != _si and _coax(_r, _loc, _d, _pr, _ploc, _pd, _rtol=1.5)
+                for _psi, _pr, _ploc, _pd, _ in _pins
+            ):
+                _broken_bores.append((_si, round(_r, 1), round(_tot, 1), tuple(round(v, 1) for v in _loc)))
+        if _broken_bores:
+            _bdesc = [
+                f"{names[b[0]]}(R={b[1]}mm at {b[3]}, enclosed={b[2]}deg<350deg)"
+                for b in _broken_bores[:6]
+            ]
+            issues.append({
+                "sev": "err",
+                "code": "BROKEN_MATING_BORE",
+                "targets": sorted({names[b[0]] for b in _broken_bores[:8]}),
+                "fix": (
+                    f"Mating dowel/rod bore breaks out through an outer profile edge or cutout: {'; '.join(_bdesc)}; "
+                    "reposition the bore or thicken the surrounding wall so every mating bore is 100% enclosed (360 deg) "
+                    "with >=5 mm solid wall margin to all outer edges and internal cutouts."
+                ),
+            })
+    except Exception:
+        pass
 if overlaps:
     worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
     worst_desc = []
