@@ -1057,6 +1057,36 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                         "position the upper backrest slats / top tie rails across the upper span of the posts starting near the top downward."
                     ),
                 })
+    # Detect wasteful full-height solid sheet walls on wide multi-hook / multi-arm mounting rails
+    for i in range(n_solids):
+        bi = bbs[i]
+        _span = max(bi.xlen, bi.ylen)
+        _depth = min(bi.xlen, bi.ylen)
+        if _span < 400.0 or bi.zlen < 200.0 or _depth > 180.0:
+            continue
+        _small_arms = [j for j in adj[i] if bbs[j].zlen < 0.5 * bi.zlen and max(bbs[j].xlen, bbs[j].ylen) < 0.35 * _span]
+        if len(_small_arms) < 4:
+            continue
+        _max_v_area = 0.0
+        for _f in solids[i].Faces():
+            if _f.geomType() == "PLANE":
+                _fn = _f.normalAt()
+                if abs(_fn.z) < 0.2:
+                    _fa = float(_f.Area())
+                    if _fa > _max_v_area:
+                        _max_v_area = _fa
+        _fill_ratio = _max_v_area / max(_span * bi.zlen, 1.0)
+        if _fill_ratio > 0.65:
+            issues.append({
+                "sev": "err",
+                "code": "EXCESSIVE_SOLID_SHEET_WALL",
+                "targets": [names[i]],
+                "fix": (
+                    f"Wide mounting rail {names[i]} has an uncut solid vertical sheet covering {_fill_ratio:.0%} of its {_span:.0f}x{bi.zlen:.0f} mm elevation "
+                    f"while supporting {len(_small_arms)} small cantilevered arms/hooks; replace the wasteful full-height solid wall with slender end hanger straps "
+                    "descending to a compact horizontal mounting bar along the hook line to save material while preserving stiffness."
+                ),
+            })
     unsupported_slats = []
     for i in range(n_solids):
         if i in hanging_solids:
