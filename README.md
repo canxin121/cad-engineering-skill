@@ -37,96 +37,97 @@ Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` 
 
 ---
 
-## Visual Case Studies: Official Reference vs. Baseline vs. With-Skill
+## Unified Visual Showcase: Official Reference vs. Baseline vs. With-Skill (17 / 17 PASS)
 
-Three-column 3D comparisons from the MUSE 106-task evaluation: **MUSE Official Reference (left)** (ground-truth STEP renders from [`dongxiaoyu/MUSE`](https://huggingface.co/datasets/dongxiaoyu/MUSE)), **Baseline (center)** with solids flagged by geometric verification (floating/disconnected parts or rigid-body collisions) highlighted in **red**, and **With-Skill (right)** (VTK Z-buffered Shaded-with-Edges)—every generated model is watertight, manifold, symmetric, properly connected, and free of interference or misaligned mating holes.
-
-### 1. Symmetric Multi-Part Assembly & Coaxial Joinery (`chair_3_double_back`, 28 parts)
-
-Baseline leaves **8 disconnected components** (`DISCONNECTED_ASSEMBLY`) with unseated slats and rails. With-Skill enforces symmetric datums, flush Y-axis under-seat rails, and shared coaxial dowel coordinates across all 28 parts (`1` connected component, `0` overlaps, `0` unpaired mating holes, exact `425 × 420 × 750 mm` envelope, passing on attempt 1).
-
-![Double-Back Chair Assembly Comparison](docs/assets/compare_chair_3_double_back.png)
-
-### 2. Eliminating Floating Tiers & Envelope Drift (`plant_shelf`, 36 parts)
-
-Baseline fractures into **26 disconnected components** (`DISCONNECTED_ASSEMBLY`) and overshoots the depth envelope (`540 mm` vs `300 mm`, `BBOX_DEVIATION`). With-Skill seats every shelf slat, rail, and upright cleanly on the first attempt (`36` solids, `1` connected component, `0` overlaps, exact `600 × 300 × 750 mm`).
-
-![Multi-Tier Plant Shelf Comparison](docs/assets/compare_plant_shelf.png)
-
-### 3. Resolving Angled / Splayed Joint Collisions (`stool_octagon`, 11 parts)
-
-Baseline creates **6 pairwise rigid-body collisions** (`RIGID_BODY_INTERFERENCE`) where splayed legs pierce the seat and octagonal stretchers, and shrinks the footprint (`325.2 × 325.2 mm` vs `352 × 352 mm`). With-Skill computes exact splayed-leg and brace intersections (`11` solids, `1` connected component, `0` overlaps, exact `352 × 352 × 464 mm`).
-
-![Octagonal Splayed Stool Comparison](docs/assets/compare_stool_octagon.png)
-
-### 4. Connecting Slotted Support Assemblies (`laptop_stand_2`, 5 parts)
-
-Baseline produces **5 completely disconnected parts** (`DISCONNECTED_ASSEMBLY`) with an oversized depth (`840 mm` vs `800 mm`). With-Skill seats all 5 slotted panels flush on attempt 1 (`1` connected component, `0` overlaps, exact `800 × 800 × 347 mm`).
-
-![Ergonomic Laptop Stand Comparison](docs/assets/compare_laptop_stand_2.png)
-
-### 5. Preventing OCCT Kernel Hangs on Complex Lofts (`vase_wave_twist`, organic shell)
-
-Baseline triggers **`EXEC_TIMEOUT` (>45s)** on all 3 fresh attempts due to unbounded multi-profile OCCT loft complexity and produces no geometry. With-Skill builds a smooth, watertight twisted wave vase cleanly on attempt 1 (`100.6 × 100.9 × 230.0 mm`).
-
-![Twisted Wave Vase Comparison](docs/assets/compare_vase_wave_twist.png)
-
----
-
-## Unseen Generalization Showcase (12 Diverse MUSE Tasks — 12/12 PASS)
-
-All 12 unseen tasks below were evaluated with the strictly general, benchmark-agnostic `cad-engineering` skill (`SKILL.md` + `cq_probe.py`) — enforcing gravity/underside bearing, ergonomic human/object proportions, upper-span backrest framing (`UNBRACED_TOP_POST_HORNS`), anti-tipping multi-leg base stability (`NARROW_UNSTABLE_BASE`), upward gravity-retaining hook orientation (`DOWNWARD_CANTILEVER_TIP`), open-frame/strap & lightening-cutout material efficiency, and coaxial fastener alignment. All 3-column comparisons (`Official Reference | Baseline | With-Skill`) are rendered with a Z-buffered VTK CAD renderer with crisp B-rep feature edges.
+All 17 diverse MUSE tasks below were freshly generated in a **single unified run** using the latest strictly general, benchmark-agnostic `cad-engineering` skill (`SKILL.md` + `cq_probe.py`) — enforcing watertight/manifold B-rep geometry, 0 rigid-body interference, coaxial fastener alignment, anti-tipping stability (`COM_OUTSIDE_FOOTPRINT`, `NARROW_UNSTABLE_BASE`), upper-span ergonomic framing (`UNBRACED_TOP_POST_HORNS`), upward gravity-retaining hook geometry (`DOWNWARD_CANTILEVER_TIP`), and material-efficient open frames / interior lightening cutouts (`EXCESSIVE_SOLID_SHEET_WALL`). All 3-column views (**Official GT | Baseline | With-Skill**) are rendered with a Z-buffered VTK CAD renderer with crisp B-rep feature edges.
 
 | Task | Parts (Target / Actual) | Bounding Box (mm) | Overlaps | Strict Physics Preflight |
 | :--- | :---: | :---: | :---: | :---: |
+| `chair_3_double_back` | 28 / 28 | `425.0 × 420.0 × 750.0` | 0 | ✅ PASS |
+| `plant_shelf` | 36 / 36 | `630.0 × 310.0 × 750.0` | 0 | ✅ PASS |
+| `stool_octagon` | 11 / 11 | `352.0 × 352.0 × 464.0` | 0 | ✅ PASS |
+| `laptop_stand_2` | 5 / 5 | `800.0 × 800.0 × 347.0` | 0 | ✅ PASS |
+| `vase_wave_twist` | 1 / 1 | `101.0 × 100.9 × 230.0` | 0 | ✅ PASS |
 | `bookshelf` | 44 / 44 | `600.0 × 280.0 × 1200.0` | 0 | ✅ PASS |
 | `shoe_rack` | 38 / 38 | `600.0 × 280.0 × 500.0` | 0 | ✅ PASS |
 | `workbench` | 39 / 39 | `1200.0 × 600.0 × 864.0` | 0 | ✅ PASS |
 | `chair_ladder` | 8 / 8 | `420.0 × 400.0 × 900.0` | 0 | ✅ PASS |
-| `chair_2_rocker` | 2 / 2 | `460.0 × 674.0 × 872.0` | 0 | ✅ PASS |
-| `stool_hex_bar` | 13 / 13 | `344.0 × 297.9 × 720.0` | 0 | ✅ PASS |
+| `chair_2_rocker` | 2 / 2 | `674.0 × 460.0 × 872.0` | 0 | ✅ PASS |
+| `stool_hex_bar` | 13 / 13 | `344.0 × 344.0 × 720.0` | 0 | ✅ PASS |
 | `stool_round_tripod` | 7 / 7 | `344.0 × 344.0 × 454.0` | 0 | ✅ PASS |
-| `laptop_stand_1` | 3 / 3 | `30.0 × 199.8 × 85.0` | 0 | ✅ PASS |
+| `laptop_stand_1` | 3 / 3 | `30.0 × 200.0 × 85.0` | 0 | ✅ PASS |
 | `coat_rack` | 23 / 23 | `530.0 × 360.0 × 1700.0` | 0 | ✅ PASS |
 | `cnc_table_dining_trestle` | 4 / 4 | `1600.0 × 820.0 × 750.0` | 0 | ✅ PASS |
 | `cnc_tv_stand_asym_media` | 9 / 9 | `1640.0 × 420.0 × 500.0` | 0 | ✅ PASS |
 | `over_the_door_hook` | 21 / 21 | `142.0 × 860.0 × 300.0` | 0 | ✅ PASS |
 
-### Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts)
-![Tall Multi-Tier Bookshelf](docs/assets/gen/compare_bookshelf.png)
+### 1. Double-Back Dining Chair (`chair_3_double_back`, 28 parts)
 
-### Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts)
-![Three-Tier Slatted Shoe Rack](docs/assets/gen/compare_shoe_rack.png)
+![Double-Back Dining Chair](docs/assets/showcase/compare_chair_3_double_back.png)
 
-### Heavy-Duty Timber Workbench (`workbench`, 39 parts)
-![Heavy-Duty Timber Workbench](docs/assets/gen/compare_workbench.png)
+### 2. Multi-Tier Plant Shelf (`plant_shelf`, 36 parts)
 
-### Ladder-Back Dining Chair (`chair_ladder`, 8 parts)
-![Ladder-Back Dining Chair](docs/assets/gen/compare_chair_ladder.png)
+![Multi-Tier Plant Shelf](docs/assets/showcase/compare_plant_shelf.png)
 
-### Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts)
-![Curved Z-Cantilever Rocking Chair](docs/assets/gen/compare_chair_2_rocker.png)
+### 3. Octagonal Splayed Stool (`stool_octagon`, 11 parts)
 
-### Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts)
-![Hexagonal Tall Bar Stool](docs/assets/gen/compare_stool_hex_bar.png)
+![Octagonal Splayed Stool](docs/assets/showcase/compare_stool_octagon.png)
 
-### Round Tripod Stool (`stool_round_tripod`, 7 parts)
-![Round Tripod Stool](docs/assets/gen/compare_stool_round_tripod.png)
+### 4. Slotted Ergonomic Laptop Stand (`laptop_stand_2`, 5 parts)
 
-### Compact Sloped Laptop Stand (`laptop_stand_1`, 3 parts)
-![Compact Sloped Laptop Stand](docs/assets/gen/compare_laptop_stand_1.png)
+![Slotted Ergonomic Laptop Stand](docs/assets/showcase/compare_laptop_stand_2.png)
 
-### Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts)
-![Tall Frame Coat Rack with Bottom Shelf](docs/assets/gen/compare_coat_rack.png)
+### 5. Twisted Wave Organic Vase (`vase_wave_twist`, 1 parts)
 
-### CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts)
-![CNC Dining Trestle Table](docs/assets/gen/compare_cnc_table_dining_trestle.png)
+![Twisted Wave Organic Vase](docs/assets/showcase/compare_vase_wave_twist.png)
 
-### Asymmetric Multi-Bay CNC TV Stand (`cnc_tv_stand_asym_media`, 9 parts)
-![Asymmetric Multi-Bay CNC TV Stand](docs/assets/gen/compare_cnc_tv_stand_asym_media.png)
+### 6. Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts)
 
-### Over-the-Door Hook Rack (`over_the_door_hook`, 21 parts)
-![Over-the-Door Hook Rack](docs/assets/gen/compare_over_the_door_hook.png)
+![Tall Multi-Tier Bookshelf](docs/assets/showcase/compare_bookshelf.png)
+
+### 7. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts)
+
+![Three-Tier Slatted Shoe Rack](docs/assets/showcase/compare_shoe_rack.png)
+
+### 8. Heavy-Duty Timber Workbench (`workbench`, 39 parts)
+
+![Heavy-Duty Timber Workbench](docs/assets/showcase/compare_workbench.png)
+
+### 9. Ladder-Back Dining Chair (`chair_ladder`, 8 parts)
+
+![Ladder-Back Dining Chair](docs/assets/showcase/compare_chair_ladder.png)
+
+### 10. Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts)
+
+![Curved Z-Cantilever Rocking Chair](docs/assets/showcase/compare_chair_2_rocker.png)
+
+### 11. Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts)
+
+![Hexagonal Tall Bar Stool](docs/assets/showcase/compare_stool_hex_bar.png)
+
+### 12. Round Tripod Stool (`stool_round_tripod`, 7 parts)
+
+![Round Tripod Stool](docs/assets/showcase/compare_stool_round_tripod.png)
+
+### 13. Compact Sloped Laptop Stand (`laptop_stand_1`, 3 parts)
+
+![Compact Sloped Laptop Stand](docs/assets/showcase/compare_laptop_stand_1.png)
+
+### 14. Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts)
+
+![Tall Frame Coat Rack with Bottom Shelf](docs/assets/showcase/compare_coat_rack.png)
+
+### 15. CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts)
+
+![CNC Dining Trestle Table](docs/assets/showcase/compare_cnc_table_dining_trestle.png)
+
+### 16. Asymmetric Multi-Bay CNC TV Stand (`cnc_tv_stand_asym_media`, 9 parts)
+
+![Asymmetric Multi-Bay CNC TV Stand](docs/assets/showcase/compare_cnc_tv_stand_asym_media.png)
+
+### 17. Over-the-Door Hook Rack (`over_the_door_hook`, 21 parts)
+
+![Over-the-Door Hook Rack](docs/assets/showcase/compare_over_the_door_hook.png)
 
 ---
 

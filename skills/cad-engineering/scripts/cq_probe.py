@@ -600,17 +600,16 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
                     if v.Z <= z_floor + 0.1:
                         bottom_pts.append((float(v.X), float(v.Y)))
     ground_solids = [s for s in solid_summaries if abs(s["zmin"] - z_floor) <= 0.5]
-    if len(bottom_pts) < 3 and ground_solids:
-        for gs in ground_solids:
-            gbb = gs["_bb"]
-            bottom_pts.extend([
-                (gbb.xmin, gbb.ymin),
-                (gbb.xmin, gbb.ymax),
-                (gbb.xmax, gbb.ymin),
-                (gbb.xmax, gbb.ymax),
-            ])
     hull = convex_hull_2d(bottom_pts)
-    stable_com = point_in_convex_hull((com[0], com[1]), hull)
+    # Compute 2D polygon area of ground hull to reject 1D knife-edge / line contacts
+    _hull_area = 0.0
+    if len(hull) >= 3:
+        for _hi in range(len(hull)):
+            _x1, _y1 = hull[_hi]
+            _x2, _y2 = hull[(_hi + 1) % len(hull)]
+            _hull_area += _x1 * _y2 - _x2 * _y1
+        _hull_area = abs(_hull_area) * 0.5
+    stable_com = (_hull_area > 1.0) and point_in_convex_hull((com[0], com[1]), hull)
     ground_zmin_spread = (
         r4(max(s["zmin"] for s in ground_solids) - min(s["zmin"] for s in ground_solids))
         if len(ground_solids) >= 2
@@ -622,14 +621,16 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
         "com_within_footprint": stable_com,
         "ground_zmin_spread": ground_zmin_spread,
     }
+    # Hanging/over-edge racks live below Z=0 (zmax <= 1.0 and zmin < -50.0); only enforce hard error on freestanding objects
+    _is_hanging_below_zero = (bb.zmax <= 1.0 and bb.zmin < -50.0)
     if not stable_com:
         issues.append({
-            "sev": "warn",
+            "sev": "warn" if _is_hanging_below_zero else "err",
             "code": "COM_OUTSIDE_FOOTPRINT",
             "targets": [var_name],
             "fix": (
-                f"Center of mass XY {com[:2]} falls outside ground-contact convex hull; "
-                "check anti-tipping stability (ignore or pass --no-stability for wall/door-mounted or hanging parts)."
+                f"Center of mass XY {com[:2]} falls outside the 2D ground-contact convex hull (hull area={_hull_area:.1f} mm^2); "
+                "a freestanding structure or sloped stand must rest on a real 2D base footprint (front + rear support at Z=zmin) that contains its center of mass so it does not tip over under gravity."
             ),
         })
     if ground_zmin_spread > 0.1:
@@ -998,8 +999,8 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 bj.zmin > z_floor_chk + 5.0
                 and bj.zlen >= 15.0
                 and bj.zlen < 0.5 * bb.zlen
-                and bi.zmin <= bj.zmin + 1.0
-                and bi.zmax <= bj.zmin + 0.35 * bj.zlen
+                and bi.zmin <= bj.zmin + 5.0
+                and bi.zmax <= bj.zmin + 0.45 * bj.zlen
             ):
                 downward_tips.append(i)
                 continue
