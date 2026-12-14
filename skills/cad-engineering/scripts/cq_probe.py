@@ -1120,16 +1120,15 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
         from OCP.TopExp import TopExp_Explorer as _TopExp_Exp
         from OCP.TopoDS import TopoDS as _TopoDS
 
-        _sloped_hits = []
+        _all_verts = []
+        _all_planes = []
+        _solid_planes = []
         for _si, _s in enumerate(solids):
-            _sverts = []
             _exp = _TopExp_Exp(_s.wrapped, _TopAbs_VTX)
             while _exp.More():
                 _pt = _BRep_Tool.Pnt_s(_TopoDS.Vertex_s(_exp.Current()))
-                _sverts.append((_pt.X(), _pt.Y(), _pt.Z()))
+                _all_verts.append((_pt.X(), _pt.Y(), _pt.Z()))
                 _exp.Next()
-            if not _sverts:
-                continue
             _planes = []
             for _f in _s.Faces():
                 _ad = _BRepAdaptor_Surf2(_f.wrapped)
@@ -1147,6 +1146,13 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                     _fexp.Next()
                 if len(_fverts) >= 3:
                     _planes.append(((_nx, _ny, _nz), _fverts))
+            _all_planes.extend(_planes)
+            _solid_planes.append((_si, _planes))
+
+        _sloped_hits = []
+        for _si, _planes in _solid_planes:
+            if not _planes:
+                continue
             _sfaces = []
             for (_nx, _ny, _nz), _fv in _planes:
                 if not (0.25 <= _nz <= 0.965):
@@ -1165,13 +1171,13 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
             for _nslope, _ux, _uy, _run, _send, _zend in _sfaces:
                 if any(_ux * _oux + _uy * _ouy < -0.7 for _, _oux, _ouy, _, _, _ in _sfaces):
                     continue
-                _max_lip_z = max((_vz for _vx, _vy, _vz in _sverts if _vx * _ux + _vy * _uy >= _send - 2.0), default=_zend)
+                _max_lip_z = max((_vz for _vx, _vy, _vz in _all_verts if _vx * _ux + _vy * _uy >= _send - 25.0), default=_zend)
                 _lip_h = _max_lip_z - _zend
                 if _lip_h < 12.0:
                     _sloped_hits.append((_si, f"slope_run={_run:.1f}mm, front_lip={_lip_h:.1f}mm<12mm"))
                     break
                 _best_ang = None
-                for (_hnx, _hny, _hnz), _hfv in _planes:
+                for (_hnx, _hny, _hnz), _hfv in _all_planes:
                     if _hnx * _ux + _hny * _uy >= -0.1:
                         continue
                     _hs = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _hfv]
