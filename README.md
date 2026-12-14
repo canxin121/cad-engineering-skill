@@ -1,27 +1,27 @@
 # CAD Engineering Skill
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![CAD Backends](https://img.shields.io/badge/CAD-CadQuery%20%7C%20FreeCAD-0A7E8C)](#)
-[![Benchmarks](https://img.shields.io/badge/benchmarks-406%20tasks-4C1)](#multi-benchmark-harness)
+[![CAD Backend](https://img.shields.io/badge/CAD-CadQuery-0A7E8C)](#)
+[![Benchmark](https://img.shields.io/badge/MUSE-106%2F106%20(100%25)-2EA44F)](#benchmark-results-muse-106-tasks)
 [![Skill](https://img.shields.io/badge/skill-zero--dependency-success)](#using-the-skill)
 
-A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents—paired with a lightweight verification CLI and a reproducible multi-benchmark evaluation harness covering **406 tasks** across **CadQuery** and **FreeCAD**.
+A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents—paired with a deterministic geometry & assembly verification CLI (`cad_kit.py`) and evaluated on the full **106-task [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery benchmark**.
 
 ---
 
 ## Highlights
 
-- **Drop-in Agent Skill (`skills/cad-engineering/`)**: Concise 48-line `SKILL.md` with on-demand topic references (assemblies, parametric feature modeling, engineering drawings, CAM/FEM) and zero external runtime dependencies beyond Python stdlib + the host CAD backend.
+- **Drop-in Agent Skill (`skills/cad-engineering/`)**: Concise `SKILL.md` with on-demand engineering references and zero external runtime dependencies beyond Python stdlib + the host CAD kernel.
 - **Deterministic Geometry & Assembly Verification (`cad_kit.py`)**:
   - OCCT validity, watertightness, manifoldness, and bounding-box checks.
   - Pairwise solid interpenetration (`<= 1%` threshold) and `DISCONNECTED_ASSEMBLY` per-part gap/`dxyz` localization.
   - Coaxial cylinder–hole pairing, STEP round-trip re-import validation, and `45s` fail-fast execution guard.
   - **Pass-Minimal JSON** (`~376 B` on clean pass) to minimize context tokens, with 4-way parallel SVG→PNG rendering and lightweight `overview.png` (`~9 KB`) on demand.
-- **Benchmark-Agnostic & Battle-Tested**: Strictly free of benchmark-specific leakage, validated on multi-part assemblies (21–44 parts) and complex lofted shells.
+- **Benchmark-Agnostic & Battle-Tested**: Strictly free of benchmark-specific leakage, achieving **100% pass rate (106/106)** across multi-part assemblies (up to 44 parts), angled/splayed furniture, functional enclosures, and organic lofted shells.
 
 ---
 
-## Full Benchmark Results (MUSE 106 Tasks)
+## Benchmark Results (MUSE 106 Tasks)
 
 Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (clean working directory per attempt, no session resume, stopping on first pass):
 
@@ -37,6 +37,42 @@ Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` 
 
 ---
 
+## Visual Case Studies: Baseline vs. With-Skill
+
+Side-by-side 3D shaded renders from the MUSE 106-task evaluation. On the **Baseline (left)**, solids flagged by geometric verification (floating/disconnected parts or rigid-body collisions) are highlighted in **red**; on **With-Skill (right)**, every model is watertight, manifold, properly connected, and free of interference.
+
+### 1. Eliminating Disconnected Multi-Part Assemblies (`chair_3_double_back`, 28 parts)
+
+Baseline leaves **7 disconnected floating components** (`DISCONNECTED_ASSEMBLY`) and misses the target envelope (`410 × 400 mm` vs `425 × 420 mm`). With-Skill uses `cad_kit.py` per-part gap/`dxyz` diagnostics to close every joint cleanly (`28` solids, `1` connected component, `0` overlaps, exact `425 × 420 × 750 mm`).
+
+![Double-Back Chair Assembly Comparison](docs/assets/compare_chair_3_double_back.png)
+
+### 2. Resolving Severe Rigid-Body Collisions (`plant_shelf`, 36 parts)
+
+Baseline produces **48 pairwise solid overlaps** (`RIGID_BODY_INTERFERENCE`) across stacked tiers and frame members. With-Skill enforces boolean-trimmed flush seating across all 36 parts (`1` connected component, `0` overlaps).
+
+![Multi-Tier Plant Shelf Comparison](docs/assets/compare_plant_shelf.png)
+
+### 3. Fixing Angled / Splayed Joint Geometry (`stool_octagon`, 11 parts)
+
+Baseline explodes into **16 solids** (`SOLID_COUNT_MISMATCH`), **6 disconnected components**, and a massive bounding-box overshoot (`559 × 542.7 mm` vs `352 × 352 mm`). With-Skill computes exact splayed-leg and octagonal-brace intersections (`11` solids, `1` connected component, `0` overlaps, exact `352 × 352 × 464 mm`).
+
+![Octagonal Splayed Stool Comparison](docs/assets/compare_stool_octagon.png)
+
+### 4. Catching Invalid Solids, Orientation & Part Count (`laptop_stand_1`, 3 parts)
+
+Baseline fails four checks at once (`INVALID_OCCT_SOLID`, `DISCONNECTED_ASSEMBLY`, `SOLID_COUNT_MISMATCH`, `BBOX_DEVIATION`) with 4 broken solids and flipped axes (`184 × 45 mm` vs `30 × 200 mm`). With-Skill passes on the first attempt with a valid, connected 3-part assembly (`30 × 200 × 81 mm`).
+
+![Ergonomic Laptop Stand Comparison](docs/assets/compare_laptop_stand_1.png)
+
+### 5. Preventing OCCT Kernel Hangs on Complex Lofts (`vase_wave_twist`, organic shell)
+
+Baseline triggers **`EXEC_TIMEOUT` (>45s)** on all 3 fresh attempts due to unbounded multi-profile OCCT loft complexity and produces no geometry. With-Skill builds a smooth, watertight twisted wave vase cleanly on the first attempt.
+
+![Twisted Wave Vase Comparison](docs/assets/compare_vase_wave_twist.png)
+
+---
+
 ## Using the Skill
 
 Copy `skills/cad-engineering/` into your coding agent's skills directory (e.g., `.codex/skills/`, `.agents/skills/`, or your agent's configured skill path). It is completely self-contained and requires no repo-specific imports.
@@ -44,7 +80,7 @@ Copy `skills/cad-engineering/` into your coding agent's skills directory (e.g., 
 ### Standalone Verification CLI
 
 ```bash
-# Check available CAD backends (CadQuery / FreeCAD)
+# Check available CAD backends
 python3 skills/cad-engineering/scripts/cad_kit.py doctor
 
 # Verify a CadQuery script (numeric-first, fast)
@@ -52,23 +88,15 @@ python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py
 
 # Verify with rendered orthographic + isometric overview
 python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render
-
-# Verify a FreeCAD script or .FCStd archive
-python3 skills/cad-engineering/scripts/cad_kit.py check-fc part.py
-python3 skills/cad-engineering/scripts/cad_kit.py inspect model.FCStd
 ```
 
 ---
 
-## Multi-Benchmark Harness
-
-The repository also includes a unified catalog (`data/public/tasks.json`, **406 tasks**) and evaluation scaffolding for three public CAD benchmarks:
+## Benchmark Harness (MUSE)
 
 | Benchmark | Backend | Modality | Tasks |
 | :--- | :--- | :--- | :---: |
 | [MUSE](https://dong7313.github.io/muse-benchmark/) | CadQuery | Text | 106 |
-| [Parametric CAD Bench v3](https://www.gnucleus.ai/cad-bench) | FreeCAD Script | Text + Image | 100 |
-| [CADWorld](https://cad-world.github.io/) | FreeCAD GUI | GUI + Vision | 200 |
 
 ### Setup & Development
 
@@ -80,10 +108,6 @@ make sync
 make test
 make compile-check
 make lint
-
-# (Optional) Sync upstream benchmark repositories into vendor/
-make sync-benchmarks
-make benchmark-status
 ```
 
 ---
@@ -93,18 +117,16 @@ make benchmark-status
 ```text
 cad-engineering-skill/
 ├── skills/cad-engineering/          # Self-contained drop-in agent skill
-│   ├── SKILL.md                     # Core workflow & CadQuery/FreeCAD rules
-│   ├── references/                  # On-demand engineering references (4 docs)
+│   ├── SKILL.md                     # Core workflow & CadQuery modeling rules
+│   ├── references/                  # On-demand engineering references
 │   └── scripts/                     # Zero-dependency verification toolkit
 │       ├── cad_kit.py               # Unified CLI (doctor, inspect, check-cq, check-fc)
 │       ├── cq_probe.py              # CadQuery/OCCT geometry, assembly & STEP probe
-│       ├── fc_probe.py              # FreeCAD script probe
-│       ├── fc_archive_probe.py      # .FCStd archive inspector
 │       └── static_checks.py         # AST / static CAD lint checks
+├── docs/assets/                     # Side-by-side 3D CAD comparison renders
 ├── cadprobe/                        # Benchmark registry, paths & task loaders
 ├── experiments/                     # Evaluation & scoring runners
-├── scripts/                         # Benchmark sync helper
-├── data/                            # Unified public task catalog (406 tasks)
+├── data/                            # Benchmark task catalog
 ├── tests/                           # Unit tests for toolkit & benchmarks
 ├── Makefile
 └── pyproject.toml
