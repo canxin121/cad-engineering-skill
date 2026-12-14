@@ -981,12 +981,31 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
 if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_capped:
     z_floor_chk = bb.zmin
     hanging_solids = []
+    downward_tips = []
     for i in range(n_solids):
         bi = bbs[i]
+        nbrs = adj[i]
+        if not nbrs:
+            continue
+        # Small terminal cap/tip seated at the bottom (-Z) extreme of a floating cantilevered arm
+        if (
+            bi.zlen <= 30.0
+            and max(bi.xlen, bi.ylen) <= 30.0
+            and len(nbrs) == 1
+        ):
+            bj = bbs[next(iter(nbrs))]
+            if (
+                bj.zmin > z_floor_chk + 5.0
+                and bj.zlen >= 15.0
+                and bj.zlen < 0.5 * bb.zlen
+                and bi.zmin <= bj.zmin + 1.0
+                and bi.zmax <= bj.zmin + 0.35 * bj.zlen
+            ):
+                downward_tips.append(i)
+                continue
         if bi.zmin <= z_floor_chk + 1.0:
             continue
-        nbrs = adj[i]
-        if nbrs and all(bbs[j].zmin >= bi.zmax - 1.0 for j in nbrs):
+        if all(bbs[j].zmin >= bi.zmax - 1.0 for j in nbrs):
             hanging_solids.append(i)
     if hanging_solids:
         h_desc = [f"{names[i]}{_fmt_bb(i)}" for i in hanging_solids[:6]]
@@ -997,6 +1016,17 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
             "fix": (
                 f"Gravity-unsupported hanging solid(s): {'; '.join(h_desc)} only contact neighbors above their top face "
                 "with zero side/end or underside support; extend beam/rail ends flush into mating uprights/supports, or—for hanging hooks/pegs—curve the hook UPWARD (+Z) so items and end caps rest above the bend rather than hanging downward (-Z)."
+            ),
+        })
+    if downward_tips:
+        d_desc = [f"{names[i]}{_fmt_bb(i)}" for i in downward_tips[:6]]
+        issues.append({
+            "sev": "err",
+            "code": "DOWNWARD_CANTILEVER_TIP",
+            "targets": [names[i] for i in downward_tips[:8]],
+            "fix": (
+                f"Downward-pointing cantilever tip(s): {'; '.join(d_desc)} sit at the bottom (-Z) extreme of floating cantilevered arms "
+                "where gravity slides carried items off the tip; curve each hook/arm UPWARD (+Z) into a J- or U-bend so the distal free tip and end cap terminate at the upper (+Z) end and retain loads under gravity."
             ),
         })
     unsupported_slats = []
