@@ -23,17 +23,19 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
 
 ## Full Benchmark Results (MUSE 106 Tasks)
 
-Single-pass full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort):
+Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`pass@3`, clean working directory per attempt, no session resume, stopping on first pass):
 
-| Slice | Baseline Pass | With-Skill Pass | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **All Tasks (106)** | `70 / 106` (66.0%) | **`99 / 106` (93.4%, +27.4 pp)** | `140.3s → 100.4s` (**-28.4%**) | `597.7k → 507.0k` (**-15.2%**) | `2,872 → 2,694` (**-6.2%**) |
-| **Assemblies (69)** | `40 / 69` (58.0%) | **`62 / 69` (89.9%, +31.9 pp)** | `152.1s → 115.4s` (**-24.1%**) | `620.7k → 517.9k` (**-16.6%**) | `3,484 → 3,227` (**-7.4%**) |
-| **Single Parts (37)** | `30 / 37` (81.1%) | **`37 / 37` (100.0%, +18.9 pp)** | `118.3s → 72.5s` (**-38.7%**) | `554.7k → 486.9k` (**-12.2%**) | `1,731 → 1,700` (**-1.8%**) |
-| **Hard Assemblies ≥10p (21)** | `7 / 21` (33.3%) | **`18 / 21` (85.7%, +52.4 pp)** | `168.7s → 142.2s` (**-15.7%**) | `666.7k → 581.9k` (**-12.7%**) | `4,212 → 4,103` (**-2.6%**) |
-| **Holdout Split (96)** | `65 / 96` (67.7%) | **`92 / 96` (95.8%, +28.1 pp)** | `137.1s → 94.5s` (**-31.1%**) | `592.7k → 487.9k` (**-17.7%**) | `2,867 → 2,498` (**-12.9%**) |
+| Slice | Baseline `pass@1` → `pass@3` | With-Skill `pass@1` → `pass@3` | Avg Attempts (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **All Tasks (106)** | `61/106` (57.5%) → `78/106` (73.6%) | **`97/106` (91.5%) → `106/106` (100.0%, +26.4 pp)** | `1.72 → 1.09` | `325.3s → 160.9s` (**-50.5%**) | `998.0k → 519.8k` (**-47.9%**) | `4,812 → 2,864` (**-40.5%**) | `7.74 → 3.69` (**-52.3%**) |
+| **Assemblies (69)** | `34/69` (49.3%) → `46/69` (66.7%) | **`61/69` (88.4%) → `69/69` (100.0%, +33.3 pp)** | `1.88 → 1.12` | `306.9s → 157.7s` (**-48.6%**) | `1,207.9k → 581.4k` (**-51.9%**) | `6,292 → 3,553` (**-43.5%**) | `8.91 → 4.16` (**-53.3%**) |
+| **Single Parts (37)** | `27/37` (73.0%) → `32/37` (86.5%) | **`36/37` (97.3%) → `37/37` (100.0%, +13.5 pp)** | `1.41 → 1.05` | `359.6s → 166.8s` (**-53.6%**) | `606.5k → 405.1k` (**-33.2%**) | `2,053 → 1,580` (**-23.0%**) | `5.54 → 2.81` (**-49.3%**) |
+| **Hard Assemblies ≥10p (21)** | `7/21` (33.3%) → `9/21` (42.9%) | **`14/21` (66.7%) → `21/21` (100.0%, +57.1 pp)** | `2.29 → 1.33` | `370.2s → 226.3s` (**-38.9%**) | `1,516.2k → 834.0k` (**-45.0%**) | `8,183 → 5,460` (**-33.3%**) | `11.00 → 5.95` (**-45.9%**) |
+| **Holdout Split (96)** | `58/96` (60.4%) → `73/96` (76.0%) | **`90/96` (93.8%) → `96/96` (100.0%, +24.0 pp)** | `1.67 → 1.07` | `327.0s → 155.1s` (**-52.6%**) | `973.5k → 494.0k` (**-49.3%**) | `4,701 → 2,631` (**-44.0%**) | `7.59 → 3.48` (**-54.2%**) |
 
-- **Paired Win/Loss Matrix (106 tasks)**: Both Pass `68` | **Skill-Only Win `31`** | Base-Only Win `2` | Both Fail `5`.
+- **Paired Win/Loss (`pass@3`, 106 tasks)**: Both Pass `78` | **Skill-Only Win `28`** | Base-Only Win `0` | Both Fail `0`.
+- **Paired Win/Loss (`pass@1`, 106 tasks)**: Both Pass `57` | **Skill-Only Win `40`** | Base-Only Win `4` | Both Fail `5`.
+
 ---
 
 ## Using the Skill
