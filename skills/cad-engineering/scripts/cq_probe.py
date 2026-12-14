@@ -871,7 +871,7 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
         "targets": detached_targets,
         "fix": (
             f"Disconnected assembly: {len(sorted_comps)} components (main has {len(main_comp)} solids); "
-            f"detached: {'; '.join(detached_info)}; shift/extend detached parts to make flush contact."
+            f"detached: {'; '.join(detached_info)}; shift/extend detached parts to make flush contact (or tighten pin/bore/slot radial clearance to <=0.20 mm)."
         ),
     })
 if overlaps:
@@ -890,7 +890,7 @@ if overlaps:
         "targets": [f"{o['pair'][0]}<->{o['pair'][1]}" for o in worst],
         "fix": (
             f"Rigid-body interpenetration (> {max_overlap * 100:.1f}%) on {len(overlaps)} pair(s): "
-            f"{'; '.join(worst_desc)}; subtract entering tenons/pins via exact .cut() (0 mm nominal clearance) or trim colliding spans in-place."
+            f"{'; '.join(worst_desc)}; resolve in one shot via exact .cut() (trim cross-members against both mating posts and peer cross-members, 0 mm nominal clearance) instead of nudging coordinates."
         ),
     })
 
@@ -932,7 +932,7 @@ if target_bbox is not None and len(target_bbox) == 3:
                 f"actual_xyz={[r4(x) for x in act_xyz]} "
                 f"bounds=[x:{round(float(bb.xmin),1)}..{round(float(bb.xmax),1)},"
                 f"y:{round(float(bb.ymin),1)}..{round(float(bb.ymax),1)},"
-                f"z:{round(float(bb.zmin),1)}..{round(float(bb.zmax),1)}]."
+                f"z:{round(float(bb.zmin),1)}..{round(float(bb.zmax),1)}]; rescale driving dimensions or use ruled=True on multi-section lofts to avoid spline overshoot."
             ),
         })
 
