@@ -967,6 +967,27 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
             f"detached: {'; '.join(detached_info)}; shift/extend detached parts to make flush contact (or tighten pin/bore/slot radial clearance to <=0.20 mm)."
         ),
     })
+if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_capped:
+    z_floor_chk = bb.zmin
+    hanging_solids = []
+    for i in range(n_solids):
+        bi = bbs[i]
+        if bi.zmin <= z_floor_chk + 1.0:
+            continue
+        nbrs = adj[i]
+        if nbrs and all(bbs[j].zmin >= bi.zmax - 1.0 for j in nbrs):
+            hanging_solids.append(i)
+    if hanging_solids:
+        h_desc = [f"{names[i]}{_fmt_bb(i)}" for i in hanging_solids[:6]]
+        issues.append({
+            "sev": "err",
+            "code": "HANGING_UNSUPPORTED_SOLID",
+            "targets": [names[i] for i in hanging_solids[:8]],
+            "fix": (
+                f"Gravity-unsupported hanging solid(s): {'; '.join(h_desc)} only contact neighbors above their top face "
+                "with zero side/end or underside support; extend beam/rail ends flush into their mating uprights/supports."
+            ),
+        })
 if overlaps:
     worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
     worst_desc = []
