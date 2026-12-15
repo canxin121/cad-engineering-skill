@@ -256,6 +256,54 @@ def point_in_convex_hull(pt, hull, eps=1e-6):
     return True
 
 
+def point_in_convex_hull_mm(pt, hull, tol_mm=1.0):
+    if not hull:
+        return True
+    x, y = pt
+    if len(hull) <= 2:
+        return point_in_convex_hull(pt, hull, eps=max(1e-6, tol_mm))
+    n = len(hull)
+    for idx in range(n):
+        ax, ay = hull[idx]
+        bx, by = hull[(idx + 1) % n]
+        elen = math.hypot(bx - ax, by - ay)
+        if (bx - ax) * (y - ay) - (by - ay) * (x - ax) < -tol_mm * max(elen, 1e-6):
+            return False
+    return True
+
+
+def sample_solid_xy_points(solid_obj, z_low=None, z_high=None, samples_per_edge=20):
+    pts = []
+    for v in solid_obj.Vertices():
+        vz = float(v.Z)
+        if (z_low is None or vz >= z_low) and (z_high is None or vz <= z_high):
+            pts.append((float(v.X), float(v.Y)))
+    try:
+        from OCP.BRepAdaptor import BRepAdaptor_Curve as _BAC
+
+        for e in solid_obj.Edges():
+            ebb = e.BoundingBox()
+            if z_low is not None and ebb.zmax < z_low:
+                continue
+            if z_high is not None and ebb.zmin > z_high:
+                continue
+            cur = _BAC(e.wrapped)
+            u0, u1 = float(cur.FirstParameter()), float(cur.LastParameter())
+            if not (math.isfinite(u0) and math.isfinite(u1)):
+                continue
+            n_samp = samples_per_edge
+            if z_low is not None and z_high is not None and z_high > z_low:
+                n_samp = max(samples_per_edge, min(200, int(math.ceil((ebb.zmax - ebb.zmin) / max(3.0, 0.35 * (z_high - z_low))))))
+            for k in range(n_samp + 1):
+                p = cur.Value(u0 + (u1 - u0) * k / n_samp)
+                pz = float(p.Z())
+                if (z_low is None or pz >= z_low) and (z_high is None or pz <= z_high):
+                    pts.append((float(p.X()), float(p.Y())))
+    except Exception:
+        pass
+    return pts
+
+
 parent_dir = str(code_path.resolve().parent)
 if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
@@ -409,12 +457,18 @@ for idx, (sname, s) in enumerate(named_solids):
     pos_vol = max(vol, 0.0)
     total_vol += pos_vol
     try:
-        c = s.CenterOfMass()
-        weighted_com[0] += c.x * pos_vol
-        weighted_com[1] += c.y * pos_vol
-        weighted_com[2] += c.z * pos_vol
+        c = cq.Shape.centerOfMass(s)
+        weighted_com[0] += float(c.x) * pos_vol
+        weighted_com[1] += float(c.y) * pos_vol
+        weighted_com[2] += float(c.z) * pos_vol
     except Exception:
-        pass
+        try:
+            c = s.Center()
+            weighted_com[0] += float(c.x) * pos_vol
+            weighted_com[1] += float(c.y) * pos_vol
+            weighted_com[2] += float(c.z) * pos_vol
+        except Exception:
+            pass
 
     solid_summaries.append({
         "i": idx,
@@ -591,14 +645,9 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
     bottom_pts = []
     for s in solids:
         sbb = s.BoundingBox()
-        if sbb.zmin > z_floor + 0.1:
+        if sbb.zmin > z_floor + 0.5:
             continue
-        for f in s.Faces():
-            fbb = f.BoundingBox()
-            if fbb.zmin <= z_floor + 0.1:
-                for v in f.Vertices():
-                    if v.Z <= z_floor + 0.1:
-                        bottom_pts.append((float(v.X), float(v.Y)))
+        bottom_pts.extend(sample_solid_xy_points(s, z_low=None, z_high=z_floor + 2.5, samples_per_edge=16))
     ground_solids = [s for s in solid_summaries if abs(s["zmin"] - z_floor) <= 0.5]
     hull = convex_hull_2d(bottom_pts)
     # Compute 2D polygon area of ground hull to reject 1D knife-edge / line contacts
@@ -609,7 +658,7 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
             _x2, _y2 = hull[(_hi + 1) % len(hull)]
             _hull_area += _x1 * _y2 - _x2 * _y1
         _hull_area = abs(_hull_area) * 0.5
-    stable_com = (_hull_area > 1.0) and point_in_convex_hull((com[0], com[1]), hull)
+    stable_com = (_hull_area > 1.0) and point_in_convex_hull_mm((com[0], com[1]), hull, tol_mm=1.0)
     ground_zmin_spread = (
         r4(max(s["zmin"] for s in ground_solids) - min(s["zmin"] for s in ground_solids))
         if len(ground_solids) >= 2
@@ -621,8 +670,11 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
         "com_within_footprint": stable_com,
         "ground_zmin_spread": ground_zmin_spread,
     }
-    # Hanging/over-edge racks live below Z=0 (zmax <= 1.0 and zmin < -50.0); only enforce hard error on freestanding objects
-    _is_hanging_below_zero = (bb.zmax <= 1.0 and bb.zmin < -50.0)
+    # Hanging/over-edge racks either live below Z=0 or consist of 1 wide mounting rail with elevated cantilevered hooks
+    _elev_children = sum(1 for _k in range(n_solids) if bbs[_k].zmin > z_floor + 10.0 and bbs[_k].zlen < 0.45 * bb.zlen)
+    _is_hanging_below_zero = (bb.zmax <= 1.0 and bb.zmin < -50.0) or (
+        len(ground_solids) == 1 and n_solids >= 6 and _elev_children >= n_solids - 1 and max(bb.xlen, bb.ylen) >= 400.0
+    )
     if not stable_com:
         issues.append({
             "sev": "warn" if _is_hanging_below_zero else "err",
@@ -965,7 +1017,15 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
                     if pa is not None and pb is not None:
                         best_dxyz = (round(pb[0] - pa[0], 2), round(pb[1] - pa[1], 2), round(pb[2] - pa[2], 2))
         label = names[rep_i] if len(dc) == 1 else f"{names[rep_i]}(+{len(dc) - 1},nearest={names[best_u]})"
-        clearance_hint = " (small clearance >0.25mm; tighten fit to <=0.20mm)" if 0.25 < best_gap <= 1.0 else ""
+        if best_gap <= 0.05:
+            clearance_hint = (
+                f" (1D knife-edge/corner-only touch with {names[best_j]}{_fmt_bb(best_j)} — 0D/1D edge contact is NOT a structural joint; "
+                "align X or Y coplanar with the mating post/rail or overlap >=2-10 mm across >=2 axes for real 2D face-to-face contact)"
+            )
+        elif 0.25 < best_gap <= 1.0:
+            clearance_hint = " (small clearance >0.25mm; tighten fit to <=0.20mm)"
+        else:
+            clearance_hint = ""
         detached_info.append(
             f"{label} bbox=[x:{round(dc_xmin,1)}..{round(dc_xmax,1)},y:{round(dc_ymin,1)}..{round(dc_ymax,1)},z:{round(dc_zmin,1)}..{round(dc_zmax,1)}] "
             f"brep_gap={round(best_gap,2)}mm to {names[best_j]} shift_dxyz={best_dxyz}{clearance_hint}"
@@ -979,21 +1039,99 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
             f"detached: {'; '.join(detached_info)}; shift/extend detached parts to make flush contact (or tighten pin/bore/slot radial clearance to <=0.20 mm)."
         ),
     })
-if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_capped:
+# Single-part open-top hollow shell check (catches ThruSections(isSolid=True) sealing hollow vessels into solid plugs)
+if mode == "single" and n_solids == 1:
+    _has_hollow_intent = (
+        ("BRepOffsetAPI_ThruSections" in code and "BRepBuilderAPI_Sewing" in code)
+        or ("wall_thickness" in code and ("inner_" in code or "inner_wires" in code or "inner_skin" in code))
+    )
+    if _has_hollow_intent:
+        _bvol = max(1.0, float(bb.xlen) * float(bb.ylen) * float(bb.zlen))
+        _vfill = abs(raw_vols[0]) / _bvol
+        _has_annular_rim = any(
+            len(_f.Wires()) >= 2
+            and (_f.BoundingBox().zmin >= bb.zmax - 2.0 or _f.BoundingBox().zmax <= bb.zmin + 2.0)
+            for _f in solids[0].Faces()
+        )
+        if _vfill > 0.36 and not _has_annular_rim:
+            issues.append({
+                "sev": "err",
+                "code": "SEALED_HOLLOW_SHELL_LOFT",
+                "targets": [names[0]],
+                "fix": (
+                    f"Hollow shell {names[0]} resolved to a solid plug (volume fill={_vfill:.0%} of bbox, zero open annular rim); "
+                    "pass isSolid=False to BRepOffsetAPI_ThruSections(False, True) so outer and inner lofts stay open tubular skins, "
+                    "then sew (outer_skin, inner_skin, outer_bottom_face, inner_floor_face, 2-wire annular_top_rim_face) into one closed hollow solid."
+                ),
+            })
+
+# Material efficiency check for thick sloped/triangular wedge & side-frame brackets (applies to single & assembly)
+for _bi_idx in range(n_solids):
+    _bs = solid_summaries[_bi_idx]["_bb"]
+    _d_min, _d_mid, _d_max = sorted((float(_bs.xlen), float(_bs.ylen), float(_bs.zlen)))
+    if not (20.0 <= _d_min <= 120.0 and _d_mid >= 48.0 and _d_max >= 115.0):
+        continue
+    try:
+        from OCP.BRepAdaptor import BRepAdaptor_Surface as _BAS_Brk
+        from OCP.GeomAbs import GeomAbs_Plane as _GAP_Brk
+        from OCP.TopAbs import TopAbs_REVERSED as _TAR_Brk
+
+        _has_ramp = False
+        _best_lat_face = None
+        _best_lat_outer = 0.0
+        _thin_axis = 0 if float(_bs.xlen) <= _d_min + 0.5 else (1 if float(_bs.ylen) <= _d_min + 0.5 else 2)
+        for _f in solids[_bi_idx].Faces():
+            _ad = _BAS_Brk(_f.wrapped)
+            if _ad.GetType() != _GAP_Brk:
+                continue
+            _axd = _ad.Plane().Axis().Direction()
+            _nx, _ny, _nz = float(_axd.X()), float(_axd.Y()), float(_axd.Z())
+            if _f.wrapped.Orientation() == _TAR_Brk:
+                _nx, _ny, _nz = -_nx, -_ny, -_nz
+            if 0.32 <= _nz <= 0.965:
+                _hn = math.hypot(_nx, _ny)
+                if _hn > 1e-6:
+                    _ux, _uy = _nx / _hn, _ny / _hn
+                    _sv = [float(_v.X) * _ux + float(_v.Y) * _uy for _v in _f.Vertices()]
+                    if _sv and (max(_sv) - min(_sv)) >= 80.0:
+                        _has_ramp = True
+            _n_thin = abs(_nx) if _thin_axis == 0 else (abs(_ny) if _thin_axis == 1 else abs(_nz))
+            if _n_thin > 0.92:
+                _oa = float(cq.Face.makeFromWires(_f.outerWire()).Area()) if len(_f.Wires()) >= 2 else float(_f.Area())
+                if _oa > _best_lat_outer:
+                    _best_lat_outer = _oa
+                    _best_lat_face = _f
+        if _has_ramp and _best_lat_face is not None:
+            _rect_area = _d_mid * _d_max
+            if 0.25 * _rect_area <= _best_lat_outer <= 0.85 * _rect_area:
+                _net_a = float(_best_lat_face.Area())
+                _win_ratio = max(0.0, _best_lat_outer - _net_a) / max(_best_lat_outer, 1.0)
+                _v_fill = abs(raw_vols[_bi_idx]) / max(_d_min * _best_lat_outer, 1.0)
+                if _win_ratio < 0.18 and _v_fill > 0.80:
+                    issues.append({
+                        "sev": "err",
+                        "code": "UNLIGHTENED_TRIANGULAR_BRACKET",
+                        "targets": [names[_bi_idx]],
+                        "fix": (
+                            f"Thick sloped/triangular structural bracket {names[_bi_idx]} ({_d_max:.0f}x{_d_mid:.0f}x{_d_min:.0f} mm, "
+                            f"interior cutout={_win_ratio:.0%}<18%) lacks a generous through-cut lightening window; "
+                            "cut a smooth filleted offset-triangle/trapezoid interior window (>=22-38% of side profile area, inset >=10-15 mm parallel "
+                            "to the sloped, rear, and base edges so it NEVER breaches the top sloped ramp, and extend the cutter >=1.0 mm outside BOTH lateral faces so no coplanar skin remains)."
+                        ),
+                    })
+    except Exception:
+        pass
+
+# Universal assembly functional, joinery & material checks (run even when --no-stability is set)
+if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
     z_floor_chk = bb.zmin
-    hanging_solids = []
     downward_tips = []
     for i in range(n_solids):
         bi = bbs[i]
         nbrs = adj[i]
         if not nbrs:
             continue
-        # Small terminal cap/tip seated at the bottom (-Z) extreme of a floating cantilevered arm
-        if (
-            bi.zlen <= 30.0
-            and max(bi.xlen, bi.ylen) <= 30.0
-            and len(nbrs) == 1
-        ):
+        if bi.zlen <= 30.0 and max(bi.xlen, bi.ylen) <= 30.0 and len(nbrs) == 1:
             bj = bbs[next(iter(nbrs))]
             if (
                 bj.zmin > z_floor_chk + 5.0
@@ -1003,22 +1141,6 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 and bi.zmax <= bj.zmin + 0.45 * bj.zlen
             ):
                 downward_tips.append(i)
-                continue
-        if bi.zmin <= z_floor_chk + 1.0:
-            continue
-        if all(bbs[j].zmin >= bi.zmax - 1.0 for j in nbrs):
-            hanging_solids.append(i)
-    if hanging_solids:
-        h_desc = [f"{names[i]}{_fmt_bb(i)}" for i in hanging_solids[:6]]
-        issues.append({
-            "sev": "err",
-            "code": "HANGING_UNSUPPORTED_SOLID",
-            "targets": [names[i] for i in hanging_solids[:8]],
-            "fix": (
-                f"Gravity-unsupported hanging solid(s): {'; '.join(h_desc)} only contact neighbors above their top face "
-                "with zero side/end or underside support; extend beam/rail ends flush into mating uprights/supports, or—for hanging hooks/pegs—curve the hook UPWARD (+Z) so items and end caps rest above the bend rather than hanging downward (-Z)."
-            ),
-        })
     if downward_tips:
         d_desc = [f"{names[i]}{_fmt_bb(i)}" for i in downward_tips[:6]]
         issues.append({
@@ -1030,52 +1152,32 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 "where gravity slides carried items off the tip; curve each hook/arm UPWARD (+Z) into a J- or U-bend so the distal free tip and end cap terminate at the upper (+Z) end and retain loads under gravity."
             ),
         })
-    # Detect tall parallel vertical posts whose top section sticks up unbraced far above the highest connecting rail/slat
-    _top_posts = [
-        i for i in range(n_solids)
-        if bbs[i].zlen >= 500.0
-        and max(bbs[i].xlen, bbs[i].ylen) <= 120.0
-        and bbs[i].zmax >= bb.zmax - 5.0
-    ]
-    if len(_top_posts) >= 2:
-        _top_post_set = set(_top_posts)
-        _connecting_zmax = None
-        for i in range(n_solids):
-            if i in _top_post_set:
-                continue
-            if len(adj[i] & _top_post_set) >= 2:
-                _connecting_zmax = bbs[i].zmax if _connecting_zmax is None else max(_connecting_zmax, bbs[i].zmax)
-        if _connecting_zmax is not None:
-            _horn_h = bb.zmax - _connecting_zmax
-            if _horn_h > 120.0 and _horn_h > 0.18 * bb.zlen:
-                issues.append({
-                    "sev": "err",
-                    "code": "UNBRACED_TOP_POST_HORNS",
-                    "targets": [names[i] for i in _top_posts[:6]],
-                    "fix": (
-                        f"Tall vertical posts {[names[i] for i in _top_posts[:4]]} extend {_horn_h:.1f} mm above the highest connecting rail "
-                        f"(zmax={_connecting_zmax:.1f} vs post top {bb.zmax:.1f}), leaving tall unbraced horns and poor upper-frame support; "
-                        "position the upper backrest slats / top tie rails across the upper span of the posts starting near the top downward."
-                    ),
-                })
-    # Detect wasteful full-height solid sheet walls on wide multi-hook / multi-arm mounting rails
+    # Detect wasteful full-height solid sheet walls, blocked U-channels, or flimsy wire cages on multi-hook mounting rails
     for i in range(n_solids):
         bi = bbs[i]
         _span = max(bi.xlen, bi.ylen)
         _depth = min(bi.xlen, bi.ylen)
-        if _span < 400.0 or bi.zlen < 200.0 or _depth > 180.0:
+        if _span < 400.0 or bi.zlen < 180.0 or _depth > 180.0:
             continue
         _small_arms = [j for j in adj[i] if bbs[j].zlen < 0.5 * bi.zlen and max(bbs[j].xlen, bbs[j].ylen) < 0.35 * _span]
         if len(_small_arms) < 4:
             continue
         _max_v_area = 0.0
+        _blocked_z = None
+        _full_roof = False
         for _f in solids[i].Faces():
             if _f.geomType() == "PLANE":
                 _fn = _f.normalAt()
+                _fa = float(_f.Area())
                 if abs(_fn.z) < 0.2:
-                    _fa = float(_f.Area())
                     if _fa > _max_v_area:
                         _max_v_area = _fa
+                elif _depth >= 25.0 and abs(_fn.z) > 0.9:
+                    _fbb = _f.BoundingBox()
+                    if _fbb.zmax < bi.zmax - 15.0 and _fa > 0.18 * _span * _depth:
+                        _blocked_z = _fbb.zmax
+                    elif _fa > 0.45 * _span * _depth:
+                        _full_roof = True
         _fill_ratio = _max_v_area / max(_span * bi.zlen, 1.0)
         if _fill_ratio > 0.65:
             issues.append({
@@ -1084,54 +1186,298 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 "targets": [names[i]],
                 "fix": (
                     f"Wide mounting rail {names[i]} has an uncut solid vertical sheet covering {_fill_ratio:.0%} of its {_span:.0f}x{bi.zlen:.0f} mm elevation "
-                    f"while supporting {len(_small_arms)} small cantilevered arms/hooks; replace the wasteful full-height solid wall with slender end hanger straps "
-                    "descending to a compact horizontal mounting bar along the hook line to save material while preserving stiffness."
+                    f"while supporting {len(_small_arms)} small cantilevered arms/hooks; form two flat structural U-hook end hanger straps (width ~30-60 mm) "
+                    "descending down the front face to ONE compact horizontal front cross-bar (~35-60 mm tall <= 22% of drop x wall_thickness, NEVER a full-height sheet!), keeping the inner U-channel slot 100% open."
                 ),
             })
-    unsupported_slats = []
-    for i in range(n_solids):
-        if i in hanging_solids:
-            continue
-        bi = bbs[i]
-        if bi.zmin <= z_floor_chk + 1.0 or bi.zlen < 0.5:
-            continue
-        if not (bi.xlen >= 1.5 * bi.zlen and bi.ylen >= 1.5 * bi.zlen and min(bi.xlen, bi.ylen) < 100.0 and max(bi.xlen, bi.ylen) >= 80.0):
-            continue
-        has_bearing = False
-        for j in adj[i]:
-            bj = bbs[j]
-            if bj.zmin >= bi.zmin - 1.0 or bj.zmax < bi.zmin - 0.5:
-                continue
-            ox = min(bi.xmax, bj.xmax) - max(bi.xmin, bj.xmin)
-            oy = min(bi.ymax, bj.ymax) - max(bi.ymin, bj.ymin)
-            if ox > 1.0 and oy > 1.0:
-                has_bearing = True
-                break
-        if not has_bearing:
-            _tall_fastened = sum(1 for j in coax_fastener_adj[i] if bbs[j].zlen > 2.5 * bi.zlen)
-            _tall_nbrs = sum(1 for j in adj[i] if bbs[j].zlen > 3.0 * bi.zlen)
-            _bears_above = any(
-                bbs[j].zmin >= bi.zmax - 0.5
-                and (min(bi.xmax, bbs[j].xmax) - max(bi.xmin, bbs[j].xmin)) > 1.0
-                and (min(bi.ymax, bbs[j].ymax) - max(bi.ymin, bbs[j].ymin)) > 1.0
-                for j in adj[i]
-            )
-            if _tall_fastened >= 2 or (_bears_above and _tall_nbrs >= 2):
-                has_bearing = True
-        if not has_bearing:
-            unsupported_slats.append(i)
-    if unsupported_slats:
-        u_desc = [f"{names[i]}{_fmt_bb(i)}" for i in unsupported_slats[:6]]
-        issues.append({
-            "sev": "err",
-            "code": "UNSUPPORTED_HORIZONTAL_SLAT",
-            "targets": [names[i] for i in unsupported_slats[:8]],
-            "fix": (
-                f"Flat horizontal slat(s)/bearer(s) with zero underside bearing support: {'; '.join(u_desc)} "
-                "(only butt-touching vertical side walls); seat flat horizontal slats ON TOP of supporting rails/legs "
-                "(slat.zmin == rail.zmax with >=10 mm XY bearing overlap) or mortise/tenon bearers into posts."
-            ),
-        })
+        if _blocked_z is not None or _full_roof:
+            _why = f"an interior horizontal plate at z={_blocked_z:.1f} mm" if _blocked_z is not None else "a full-span horizontal top roof plate"
+            issues.append({
+                "sev": "err",
+                "code": "BLOCKED_MOUNTING_CAVITY",
+                "targets": [names[i]],
+                "fix": (
+                    f"Over-edge U-channel rail {names[i]} has {_why} bridging across the {_depth:.0f} mm mounting slot; "
+                    "keep the inner U-channel cavity 100% unobstructed with two discrete flat U-hook end hanger straps (~30-60 mm wide, short rear hook lip over the top edge, full front vertical drop) "
+                    "joined ONLY across the bottom of the outer front face by one compact horizontal front cross-bar (~35-60 mm tall)."
+                ),
+            })
+        elif _depth >= 25.0:
+            # Verify the U-channel uses flat structural straps (not thin square needle wires or a 4-legged full-depth cage)
+            _d_is_x = bi.xlen <= bi.ylen
+            _arm_c = sum((0.5 * (bbs[j].xmin + bbs[j].xmax) if _d_is_x else 0.5 * (bbs[j].ymin + bbs[j].ymax)) for j in _small_arms) / len(_small_arms)
+            _rail_mid = 0.5 * ((bi.xmin + bi.xmax) if _d_is_x else (bi.ymin + bi.ymax))
+            _rear_near_min = _arm_c >= _rail_mid
+            _rear_zmin = bi.zmax
+            for _v in solids[i].Vertices():
+                _vc = float(_v.X) if _d_is_x else float(_v.Y)
+                if (_rear_near_min and _vc <= (bi.xmin if _d_is_x else bi.ymin) + 0.25 * _depth) or (
+                    not _rear_near_min and _vc >= (bi.xmax if _d_is_x else bi.ymax) - 0.25 * _depth
+                ):
+                    _rear_zmin = min(_rear_zmin, float(_v.Z))
+            _rear_drop = bi.zmax - _rear_zmin
+            if _rear_drop > 0.55 * bi.zlen or abs(raw_vols[i]) < 60000.0:
+                issues.append({
+                    "sev": "err",
+                    "code": "MALFORMED_HANGER_CHANNEL",
+                    "targets": [names[i]],
+                    "fix": (
+                        f"Over-edge U-channel rail {names[i]} has rear drop={_rear_drop:.0f} mm (>{0.55*bi.zlen:.0f} mm) or flimsy needle-wire straps; "
+                        "use two flat structural U-hook end straps (~30-60 mm wide x wall_thickness) with a short rear hook lip (~40-80 mm) behind the top edge, "
+                        "a full front vertical drop, and one compact horizontal front hook-mounting cross-bar (~35-60 mm tall <= 22% of drop) across the bottom front face."
+                    ),
+                })
+    # Detect top-heavy bloated solid slabs, pierced seats, or rigid T-pedestals on 2-piece extruded seating/frames
+    if n_solids == 2 and bb.zlen >= 500.0 and min(bb.xlen, bb.ylen) >= 300.0:
+        _i_low = 0 if bbs[0].zmin <= bbs[1].zmin else 1
+        _i_up = 1 - _i_low
+        if bbs[_i_up].zmin > bbs[_i_low].zmin + 100.0 and bbs[_i_up].zmax >= bb.zmax - 2.0:
+            _v_low = max(1.0, abs(raw_vols[_i_low]))
+            _v_up = abs(raw_vols[_i_up])
+            _up_fill = _v_up / max(1.0, float(bbs[_i_up].xlen) * float(bbs[_i_up].ylen) * float(bbs[_i_up].zlen))
+            if _v_up > 2.3 * _v_low or _up_fill > 0.17:
+                issues.append({
+                    "sev": "err",
+                    "code": "BLOATED_TOP_HEAVY_SHELL",
+                    "targets": [names[_i_up], names[_i_low]],
+                    "fix": (
+                        f"Two-piece structure has top-heavy/bloated upper body {names[_i_up]} ({_v_up/_v_low:.1f}x volume of base {names[_i_low]}, "
+                        f"bbox fill={_up_fill:.2f}); extrude both the upper seat-back shell and the lower Z-cantilever/rocker base across the width "
+                        "from clean 2D side-elevation profiles with uniform structural wall thickness (~24-32 mm) rather than placing a thick solid seat block on narrow stick rails."
+                    ),
+                })
+            if bb.zlen >= 650.0:
+                try:
+                    _pierced_seat = False
+                    _has_reclined_back = False
+                    _seat_cx = 0.5 * (bbs[_i_up].xmin + bbs[_i_up].xmax)
+                    _seat_cy = 0.5 * (bbs[_i_up].ymin + bbs[_i_up].ymax)
+                    _seat_under_z = bbs[_i_up].zmin
+                    for _uf in solids[_i_up].Faces():
+                        if _uf.geomType() != "PLANE":
+                            continue
+                        _un = _uf.normalAt()
+                        _ufbb = _uf.BoundingBox()
+                        _ufa = float(_uf.Area())
+                        if _un.z >= 0.85 and _ufa >= 25000.0 and _ufbb.zmax <= bbs[_i_up].zmin + 185.0:
+                            _seat_cx = 0.5 * (_ufbb.xmin + _ufbb.xmax)
+                            _seat_cy = 0.5 * (_ufbb.ymin + _ufbb.ymax)
+                            if len(_uf.Wires()) >= 2 or bbs[_i_low].zmax >= _ufbb.zmax - 3.0:
+                                _pierced_seat = True
+                        if _un.z <= -0.85 and _ufa >= 15000.0 and _ufbb.zmax <= bbs[_i_up].zmin + 140.0:
+                            _seat_under_z = max(_seat_under_z, _ufbb.zmin)
+                    for _uf in solids[_i_up].Faces():
+                        if _uf.geomType() != "PLANE":
+                            continue
+                        _un = _uf.normalAt()
+                        _ufbb = _uf.BoundingBox()
+                        _ufa = float(_uf.Area())
+                        if _ufbb.zmax >= bbs[_i_up].zmin + 220.0 and _ufa >= 35000.0:
+                            _fcx = 0.5 * (_ufbb.xmin + _ufbb.xmax)
+                            _fcy = 0.5 * (_ufbb.ymin + _ufbb.ymax)
+                            _toward_seat = _un.x * (_seat_cx - _fcx) + _un.y * (_seat_cy - _fcy)
+                            if _toward_seat > 2.0 and 0.14 <= _un.z <= 0.55:
+                                _has_reclined_back = True
+                    if _pierced_seat:
+                        issues.append({
+                            "sev": "err",
+                            "code": "PIERCED_SEATING_SURFACE",
+                            "targets": [names[_i_up], names[_i_low]],
+                            "fix": (
+                                f"Joint tenon/mortise pierces right through the top sitting surface of {names[_i_up]}; "
+                                "keep the underside mortise strictly BLIND (depth <= 55% of the ~24-30 mm seat wall thickness) "
+                                "so the upper sitting surface remains 100% smooth and unbroken."
+                            ),
+                        })
+                    _low_win_ratio = 0.0
+                    _hover_neck_gap = 0.0
+                    _wide_anvil_shelf = 0.0
+                    for _lf in solids[_i_low].Faces():
+                        if _lf.geomType() != "PLANE":
+                            continue
+                        _ln = _lf.normalAt()
+                        _lfbb = _lf.BoundingBox()
+                        _lfa = float(_lf.Area())
+                        if abs(_ln.z) < 0.15 and len(_lf.Wires()) >= 2 and _lfa >= 5000.0:
+                            _loa = float(cq.Face.makeFromWires(_lf.outerWire()).Area())
+                            _low_win_ratio = max(_low_win_ratio, max(0.0, _loa - _lfa) / max(_loa, 1.0))
+                        elif _ln.z >= 0.85 and _lfa >= 12000.0 and _lfbb.zmin >= bbs[_i_low].zmin + 0.55 * bbs[_i_low].zlen and _lfbb.zmax < bbs[_i_low].zmax - 3.0:
+                            _sh_gap = bbs[_i_up].zmin - _lfbb.zmax
+                            if _sh_gap > 3.0:
+                                _hover_neck_gap = max(_hover_neck_gap, _sh_gap)
+                            _sh_span = min(_lfbb.xlen, _lfbb.ylen)
+                            if _sh_span > 165.0:
+                                _wide_anvil_shelf = max(_wide_anvil_shelf, _sh_span)
+                    _low_fill = _v_low / max(1.0, float(bbs[_i_low].xlen) * float(bbs[_i_low].ylen) * float(bbs[_i_low].zlen))
+                    _l_long_is_x = bbs[_i_low].xlen >= bbs[_i_low].ylen
+                    _l_min = bbs[_i_low].xmin if _l_long_is_x else bbs[_i_low].ymin
+                    _l_max = bbs[_i_low].xmax if _l_long_is_x else bbs[_i_low].ymax
+                    _l_mid = 0.5 * (_l_min + _l_max)
+                    _l_span = _l_max - _l_min
+                    _g_pts = sample_solid_xy_points(solids[_i_low], z_low=None, z_high=bbs[_i_low].zmin + 4.0, samples_per_edge=20)
+                    _g_coords = [(p[0] if _l_long_is_x else p[1]) for p in _g_pts]
+                    _touches_both_tips = bool(_g_coords) and (min(_g_coords) <= _l_min + 0.08 * _l_span) and (max(_g_coords) >= _l_max - 0.08 * _l_span)
+                    _touches_middle = any(abs(c - _l_mid) <= 0.22 * _l_span for c in _g_coords)
+                    _upside_down_arch = _touches_both_tips and not _touches_middle
+                    if (
+                        not _has_reclined_back
+                        or _low_win_ratio < 0.28
+                        or _low_fill < 0.065
+                        or _low_fill > 0.32
+                        or _hover_neck_gap > 3.0
+                        or _wide_anvil_shelf > 165.0
+                        or _upside_down_arch
+                    ):
+                        issues.append({
+                            "sev": "err",
+                            "code": "RIGID_T_PEDESTAL_OR_VERTICAL_BACK",
+                            "targets": [names[_i_up], names[_i_low]],
+                            "fix": (
+                                f"Two-piece extruded seating assembly ({names[_i_up]}, {names[_i_low]}) violates full-width thin-walled rocker/cantilever geometry "
+                                f"(obtuse_backward_recline={_has_reclined_back}, base_window_ratio={_low_win_ratio:.0%} [need >=30%], "
+                                f"base_bbox_fill={_low_fill:.3f} [need 0.07..0.30], upside_down_arch={_upside_down_arch} [need False], "
+                                f"neck_gap={_hover_neck_gap:.1f}mm [need 0mm], cradle_depth={_wide_anvil_shelf:.0f}mm [need <=150mm]): "
+                                "1) extrude BOTH upper AND lower CONTINUOUSLY across the ENTIRE chair width W (extrude(seat_width) on XZ—NEVER two separate narrow left/right side runners or cheeks, which drops base_bbox_fill below 0.07!); "
+                                "2) shape lower_frame's 2D XZ side profile as ONE closed thin-walled (~24-30 mm uniform wall) loop extruded across the full width W: "
+                                "a DOWNWARD-CONVEX U-shaped bottom rocker arc (z_bot(x) = rise * ((x - x_com) / half_L)**2 so z=0 touches ground near center x_com and rises +45-65 mm at BOTH ends x=+-half_L—NEVER an upside-down arch!) "
+                                "+ front and rear ~26-30 mm angled walls converging upward to a compact ~90-130 mm top cradle, minus ONE large through-cut triangular interior window (>=35-55% of side area) across W +2 mm; "
+                                "3) tilt upper's backrest BACKWARD away from the seat at an OBTUSE 100-112 deg angle (~24-28 mm wall) and rest the seat underside 0 mm FLUSH on lower's top cradle (tenon height <= blind mortise depth)."
+                            ),
+                        })
+                except Exception:
+                    pass
+    # Detect oversized/unfilled through-mortise gashes piercing horizontal tabletops or mid-height seat panels
+    _deck_panels = [
+        _pi for _pi in range(n_solids)
+        if bbs[_pi].zmin >= bb.zmin + 0.25 * bb.zlen and bbs[_pi].zlen <= 65.0 and min(bbs[_pi].xlen, bbs[_pi].ylen) >= 240.0
+    ]
+    for _cpi in _deck_panels:
+        try:
+            from OCP.BRepAlgoAPI import BRepAlgoAPI_Common as _BRepAlgoAPI_Common
+            from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism as _BRepPrimAPI_MakePrism
+            from OCP.gp import gp_Vec as _gp_Vec
+
+            _unfilled_holes = []
+            for _f in solids[_cpi].Faces():
+                if _f.geomType() == "PLANE" and _f.normalAt().z > 0.95 and _f.BoundingBox().zmax >= bbs[_cpi].zmax - 1.0 and len(_f.Wires()) >= 2:
+                    _ow = _f.outerWire()
+                    for _w in _f.Wires():
+                        if _w.isSame(_ow):
+                            continue
+                        _wf = cq.Face.makeFromWires(_w)
+                        _wa = float(_wf.Area())
+                        if not (220.0 <= _wa <= 9000.0):
+                            continue
+                        _plug_h = min(2.0, 0.25 * bbs[_cpi].zlen)
+                        _plug = _BRepPrimAPI_MakePrism(_wf.wrapped, _gp_Vec(0.0, 0.0, -_plug_h)).Shape()
+                        _plug_vol = _wa * _plug_h
+                        _filled_vol = 0.0
+                        for _oj in range(n_solids):
+                            if _oj == _cpi or bbs[_oj].zmax < bbs[_cpi].zmax - 2.0 or bbs[_oj].zmin > bbs[_cpi].zmax:
+                                continue
+                            _cmn = _BRepAlgoAPI_Common(_plug, solids[_oj].wrapped)
+                            if _cmn.IsDone():
+                                _filled_vol += abs(cq.Shape.cast(_cmn.Shape()).Volume())
+                        if _filled_vol < 0.72 * _plug_vol:
+                            _unfilled_holes.append((_wa, _filled_vol / max(_plug_vol, 1e-6)))
+            if _unfilled_holes:
+                issues.append({
+                    "sev": "err",
+                    "code": "UNFILLED_TOP_MORTISE_GASH",
+                    "targets": [names[_cpi]],
+                    "fix": (
+                        f"Horizontal seat/top panel {names[_cpi]} has {len(_unfilled_holes)} unfilled open mortise hole(s) piercing its top surface "
+                        f"(fill={min(h[1] for h in _unfilled_holes):.0%}<72%); NEVER cut a through-hole across a seat or tabletop for a blind tenon—"
+                        "cut a BLIND underside socket (depth <= 60% of panel thickness so the top surface remains unbroken) or fill 100% of any through-mortise flush to the top face."
+                    ),
+                })
+        except Exception:
+            pass
+    # Detect chair backrest posts inset far onto the seat (stealing sitting depth and leaving seat overhang behind the backrest)
+    if bb.zlen >= 650.0 and n_solids >= 5:
+        _seat_cands = [
+            _si for _si in range(n_solids)
+            if 0.32 * bb.zlen <= (bbs[_si].zmax - bb.zmin) <= 0.72 * bb.zlen
+            and bbs[_si].zlen <= 60.0
+            and min(bbs[_si].xlen, bbs[_si].ylen) >= 280.0
+        ]
+        _rear_posts = [
+            _pi for _pi in range(n_solids)
+            if bbs[_pi].zmin <= z_floor_chk + 2.0
+            and bbs[_pi].zmax >= bb.zmax - 5.0
+            and max(bbs[_pi].xlen, bbs[_pi].ylen) <= 100.0
+        ]
+        if len(_seat_cands) == 1 and len(_rear_posts) == 2:
+            _sb = bbs[_seat_cands[0]]
+            _p0, _p1 = bbs[_rear_posts[0]], bbs[_rear_posts[1]]
+            _dx_p = abs(0.5 * (_p0.xmin + _p0.xmax) - 0.5 * (_p1.xmin + _p1.xmax))
+            _dy_p = abs(0.5 * (_p0.ymin + _p0.ymax) - 0.5 * (_p1.ymin + _p1.ymax))
+            if _dx_p >= _dy_p:
+                _lat_span = max(_p0.xmax, _p1.xmax) - min(_p0.xmin, _p1.xmin)
+                _seat_lat = _sb.xlen
+                _pc_y = 0.5 * (0.5 * (_p0.ymin + _p0.ymax) + 0.5 * (_p1.ymin + _p1.ymax))
+                _rear_overhang = (min(_p0.ymin, _p1.ymin) - _sb.ymin) if (_pc_y - _sb.ymin) <= (_sb.ymax - _pc_y) else (_sb.ymax - max(_p0.ymax, _p1.ymax))
+            else:
+                _lat_span = max(_p0.ymax, _p1.ymax) - min(_p0.ymin, _p1.ymin)
+                _seat_lat = _sb.ylen
+                _pc_x = 0.5 * (0.5 * (_p0.xmin + _p0.xmax) + 0.5 * (_p1.xmin + _p1.xmax))
+                _rear_overhang = (min(_p0.xmin, _p1.xmin) - _sb.xmin) if (_pc_x - _sb.xmin) <= (_sb.xmax - _pc_x) else (_sb.xmax - max(_p0.xmax, _p1.xmax))
+            if _rear_overhang > 10.0 or _lat_span < 0.90 * _seat_lat:
+                issues.append({
+                    "sev": "err",
+                    "code": "INSET_BACKREST_POSTS_ON_SEAT",
+                    "targets": [names[_seat_cands[0]], names[_rear_posts[0]], names[_rear_posts[1]]],
+                    "fix": (
+                        f"Rear backrest posts {[names[_p] for _p in _rear_posts]} are inset onto the seat "
+                        f"(rear seat overhang behind backrest={_rear_overhang:.1f}mm>10mm, backrest outer width={_lat_span:.1f}mm vs seat={_seat_lat:.1f}mm), "
+                        "stealing usable sitting depth and pinching the backrest narrower than the seat; "
+                        "align the corner legs and rear backrest posts flush with the outer rear/side corners of the seat panel."
+                    ),
+                })
+    # Detect open-front multi-tier slatted shelving racks that place top cap rails across the long front/rear access openings instead of capping the left/right side frames
+    if n_solids >= 16 and max(bb.xlen, bb.ylen) >= 1.35 * min(bb.xlen, bb.ylen):
+        _long_is_x = bb.xlen >= bb.ylen
+        _long_span = bb.xlen if _long_is_x else bb.ylen
+        _short_span = bb.ylen if _long_is_x else bb.xlen
+        _span_slats = [
+            _si for _si in range(n_solids)
+            if bbs[_si].zlen <= 35.0
+            and ((bbs[_si].xlen >= 0.70 * _long_span and bbs[_si].ylen <= 90.0) if _long_is_x else (bbs[_si].ylen >= 0.70 * _long_span and bbs[_si].xlen <= 90.0))
+        ]
+        _tier_counts = {}
+        for _si in _span_slats:
+            _tz = round(bbs[_si].zmax / 5.0) * 5.0
+            _tier_counts[_tz] = _tier_counts.get(_tz, 0) + 1
+        _valid_tier_zs = [_tz for _tz, _cnt in _tier_counts.items() if _cnt >= 4]
+        if len(_valid_tier_zs) >= 2:
+            _max_slat_z = max(_valid_tier_zs)
+            if _max_slat_z < bb.zmax - 30.0:
+                _top_long_bars = [
+                    _ri for _ri in range(n_solids)
+                    if bbs[_ri].zmin >= bb.zmax - 65.0
+                    and bbs[_ri].zmax >= bb.zmax - 5.0
+                    and bbs[_ri].zlen <= 65.0
+                    and ((bbs[_ri].xlen >= 0.70 * _long_span and bbs[_ri].ylen <= 80.0) if _long_is_x else (bbs[_ri].ylen >= 0.70 * _long_span and bbs[_ri].xlen <= 80.0))
+                ]
+                _top_short_caps = [
+                    _ri for _ri in range(n_solids)
+                    if bbs[_ri].zmin >= bb.zmax - 65.0
+                    and bbs[_ri].zmax >= bb.zmax - 5.0
+                    and bbs[_ri].zlen <= 65.0
+                    and ((bbs[_ri].ylen >= 0.55 * _short_span and bbs[_ri].xlen <= 80.0) if _long_is_x else (bbs[_ri].xlen >= 0.55 * _short_span and bbs[_ri].ylen <= 80.0))
+                ]
+                if len(_top_long_bars) >= 2 and len(_top_short_caps) == 0:
+                    issues.append({
+                        "sev": "err",
+                        "code": "MISORIENTED_TOP_FRAME_RAILS",
+                        "targets": [names[_ri] for _ri in _top_long_bars[:4]],
+                        "fix": (
+                            f"Multi-tier open-front slatted rack places top rails {[names[_ri] for _ri in _top_long_bars[:4]]} across the long front/rear span "
+                            "above the top shelf (blocking front access to the top shelf and leaving the left and right side frames uncapped); "
+                            "orient the left and right top cap rails along the narrow depth axis to cap each left/right upright pair "
+                            "(reducing upright height by top_rail_height when top-mounted so overall height matches target rack_height) while keeping the front opening 100% unobstructed."
+                        ),
+                    })
     try:
         from OCP.BRepAdaptor import BRepAdaptor_Surface as _BRepAdaptor_Surface
         from OCP.GeomAbs import GeomAbs_Cylinder as _GeomAbs_Cylinder
@@ -1239,6 +1585,8 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
             _solid_planes.append((_si, _planes))
 
         _sloped_hits = []
+        _pedestal_hits = []
+        _mid_slope_hits = []
         for _si, _planes in _solid_planes:
             if not _planes:
                 continue
@@ -1252,13 +1600,26 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 _ux, _uy = _nx / _hn, _ny / _hn
                 _svals = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _fv]
                 _run = max(_svals) - min(_svals)
-                if _run < 150.0:
+                if _run < 80.0:
                     continue
                 _send = max(_svals)
                 _zend = min(_vz for (_, _, _vz), _sv in zip(_fv, _svals) if _sv >= _send - 5.0)
-                _sfaces.append(((_nx, _ny, _nz), _ux, _uy, _run, _send, _zend))
-            for _nslope, _ux, _uy, _run, _send, _zend in _sfaces:
-                if any(_ux * _oux + _uy * _ouy < -0.7 for _, _oux, _ouy, _, _, _ in _sfaces):
+                _d0 = _fv[0][0] * _nx + _fv[0][1] * _ny + _fv[0][2] * _nz
+                # Advance to the furthest downhill coplanar continuation across multi-part ramps
+                for (_onx, _ony, _onz), _ofv in _all_planes:
+                    if (_nx * _onx + _ny * _ony + _nz * _onz) < 0.995:
+                        continue
+                    _od0 = _ofv[0][0] * _nx + _ofv[0][1] * _ny + _ofv[0][2] * _nz
+                    if abs(_od0 - _d0) > 2.5:
+                        continue
+                    _osv = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _ofv]
+                    _osend = max(_osv)
+                    if _osend > _send + 2.0:
+                        _send = _osend
+                        _zend = min(_vz for (_, _, _vz), _sv in zip(_ofv, _osv) if _sv >= _osend - 5.0)
+                _sfaces.append(((_nx, _ny, _nz), _ux, _uy, _run, _send, _zend, _d0))
+            for _nslope, _ux, _uy, _run, _send, _zend, _d0 in _sfaces:
+                if any(_ux * _oux + _uy * _ouy < -0.7 for _, _oux, _ouy, *_ in _sfaces):
                     continue
                 _max_lip_z = max((_vz for _vx, _vy, _vz in _all_verts if _vx * _ux + _vy * _uy >= _send - 25.0), default=_zend)
                 _lip_h = _max_lip_z - _zend
@@ -1280,6 +1641,48 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 if _best_ang is not None and _best_ang > 95.0:
                     _sloped_hits.append((_si, f"obtuse_lip_angle={_best_ang:.1f}deg>95deg"))
                     break
+                if bb.zlen <= 400.0 and not _mid_slope_hits:
+                    for _vx, _vy, _vz in _all_verts:
+                        _vs = _vx * _ux + _vy * _uy
+                        if _vs < _send - 16.0:
+                            _h_above = (_vx * _nslope[0] + _vy * _nslope[1] + _vz * _nslope[2]) - _d0
+                            if _h_above > 2.5:
+                                _mid_slope_hits.append((_si, round(_h_above, 1)))
+                                break
+                    if not _mid_slope_hits:
+                        _co_spans = []
+                        for (_onx, _ony, _onz), _ofv in _all_planes:
+                            if (_nslope[0] * _onx + _nslope[1] * _ony + _nslope[2] * _onz) < 0.995:
+                                continue
+                            _od0 = _ofv[0][0] * _nslope[0] + _ofv[0][1] * _nslope[1] + _ofv[0][2] * _nslope[2]
+                            if abs(_od0 - _d0) <= 2.5:
+                                _osv = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _ofv]
+                                if max(_osv) - min(_osv) >= 4.0:
+                                    _co_spans.append((min(_osv), max(_osv)))
+                        if len(_co_spans) >= 2:
+                            _co_spans.sort()
+                            _cur_end = _co_spans[0][1]
+                            for _sp_a, _sp_b in _co_spans[1:]:
+                                if _sp_a > _cur_end + 8.0:
+                                    _mid_slope_hits.append((_si, f"ramp_gap={round(_sp_a - _cur_end, 1)}mm"))
+                                    break
+                                _cur_end = max(_cur_end, _sp_b)
+                if bb.zlen <= 400.0 and not _pedestal_hits:
+                    _u_all = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _all_verts]
+                    _smin_a, _smax_a = min(_u_all), max(_u_all)
+                    _z_ped_cap = min(_zend - 1.0, bb.zmin + 0.40 * bb.zlen)
+                    for _psi, _pplanes in _solid_planes:
+                        for (_hnx, _hny, _hnz), _hfv in _pplanes:
+                            if _hnz <= 0.95:
+                                continue
+                            _hz = [_vz for _, _, _vz in _hfv]
+                            _zf = 0.5 * (min(_hz) + max(_hz))
+                            if not (bb.zmin + 1.5 < _zf < _z_ped_cap):
+                                continue
+                            _hs = [_vx * _ux + _vy * _uy for _vx, _vy, _ in _hfv]
+                            if (max(_hs) - min(_hs)) >= 6.0 and (min(_hs) <= _smin_a + 5.0 or max(_hs) >= _smax_a - 5.0):
+                                _pedestal_hits.append((_psi, round(_zf, 1)))
+                                break
         if _sloped_hits:
             _sdesc = [f"{names[h[0]]}({h[1]})" for h in _sloped_hits[:4]]
             issues.append({
@@ -1288,40 +1691,237 @@ if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_
                 "targets": [names[h[0]] for h in _sloped_hits[:6]],
                 "fix": (
                     f"Sloped resting surface has missing or obtuse-angle front retention lip at its downhill end: "
-                    f"{'; '.join(_sdesc)}; make the inner catching wall rise >=25-35 mm at a PERPENDICULAR (90 deg) "
+                    f"{'; '.join(_sdesc)}; make the inner catching wall rise >=14-25 mm at a PERPENDICULAR (90 deg) "
                     "or ACUTE/VERTICAL (<=90 deg) interior angle to the sloped plane (NEVER an obtuse >95 deg outward ramp)."
+                ),
+            })
+        if _mid_slope_hits:
+            _mdesc = [
+                f"{names[h[0]]}({h[1] if isinstance(h[1], str) else f'+{h[1]}mm_above_slope'})"
+                for h in _mid_slope_hits[:4]
+            ]
+            issues.append({
+                "sev": "err",
+                "code": "MID_SLOPE_OBSTRUCTION",
+                "targets": sorted({names[h[0]] for h in _mid_slope_hits[:6]}),
+                "fix": (
+                    f"Sloped resting plane is interrupted mid-span by a protruding step or an interior cutout breaching through the sloped surface ({'; '.join(_mdesc)}); "
+                    "keep ONE single continuous coplanar sloped plane from the rear crest down to ONE single front retaining lip at the downhill nose "
+                    "(keep any interior lightening window >=10-15 mm strictly below the sloped plane, and inlay any modular inserts 0 mm flush)."
+                ),
+            })
+        if _pedestal_hits:
+            _pdesc = [f"{names[h[0]]}(step_z={h[1]}mm)" for h in _pedestal_hits[:4]]
+            issues.append({
+                "sev": "err",
+                "code": "PROTRUDING_WEDGE_PEDESTAL",
+                "targets": sorted({names[h[0]] for h in _pedestal_hits[:6]}),
+                "fix": (
+                    f"Sloped wedge/stand has awkward protruding stepped foot/ledge pedestal(s) at the front or rear base: {'; '.join(_pdesc)}; "
+                    "extrude one clean continuous outer wedge silhouette sitting flat on Z=0 from front nose to rear wall, "
+                    "with any modular inserts inlaid flush along the continuous sloped surface and compact front lip."
                 ),
             })
     except Exception:
         pass
-    try:
-        from OCP.BRep import BRep_Tool as _BRep_Tool_Base
-        from OCP.TopAbs import TopAbs_VERTEX as _TopAbs_VTX_Base
-        from OCP.TopExp import TopExp_Explorer as _TopExp_Base
-        from OCP.TopoDS import TopoDS as _TopoDS_Base
 
+if mode == "assembly" and n_solids >= 2 and not no_stability and not pair_check_capped:
+    z_floor_chk = bb.zmin
+    hanging_solids = []
+    for i in range(n_solids):
+        bi = bbs[i]
+        nbrs = adj[i]
+        if not nbrs:
+            continue
+        if bi.zlen <= 30.0 and max(bi.xlen, bi.ylen) <= 30.0 and len(nbrs) == 1:
+            bj = bbs[next(iter(nbrs))]
+            if (
+                bj.zmin > z_floor_chk + 5.0
+                and bj.zlen >= 15.0
+                and bj.zlen < 0.5 * bb.zlen
+                and bi.zmin <= bj.zmin + 5.0
+                and bi.zmax <= bj.zmin + 0.45 * bj.zlen
+            ):
+                continue
+        if bi.zmin <= z_floor_chk + 1.0:
+            continue
+        if all(bbs[j].zmin >= bi.zmax - 1.0 for j in nbrs):
+            hanging_solids.append(i)
+    if hanging_solids:
+        h_desc = [f"{names[i]}{_fmt_bb(i)}" for i in hanging_solids[:6]]
+        issues.append({
+            "sev": "err",
+            "code": "HANGING_UNSUPPORTED_SOLID",
+            "targets": [names[i] for i in hanging_solids[:8]],
+            "fix": (
+                f"Gravity-unsupported hanging solid(s): {'; '.join(h_desc)} only contact neighbors above their top face "
+                "with zero side/end or underside support; extend beam/rail ends flush into mating uprights/supports, or—for hanging hooks/pegs—curve the hook UPWARD (+Z) so items and end caps rest above the bend rather than hanging downward (-Z)."
+            ),
+        })
+    # Detect tall parallel vertical posts whose top section sticks up unbraced far above the highest connecting rail/slat
+    _top_posts = [
+        i for i in range(n_solids)
+        if bbs[i].zlen >= 500.0
+        and max(bbs[i].xlen, bbs[i].ylen) <= 120.0
+        and bbs[i].zmax >= bb.zmax - 5.0
+    ]
+    if len(_top_posts) >= 2:
+        _top_post_set = set(_top_posts)
+        _connecting_zmax = None
+        for i in range(n_solids):
+            if i in _top_post_set:
+                continue
+            if len(adj[i] & _top_post_set) >= 2:
+                _connecting_zmax = bbs[i].zmax if _connecting_zmax is None else max(_connecting_zmax, bbs[i].zmax)
+        if _connecting_zmax is not None:
+            _horn_h = bb.zmax - _connecting_zmax
+            if _horn_h > 120.0 and _horn_h > 0.18 * bb.zlen:
+                issues.append({
+                    "sev": "err",
+                    "code": "UNBRACED_TOP_POST_HORNS",
+                    "targets": [names[i] for i in _top_posts[:6]],
+                    "fix": (
+                        f"Tall vertical posts {[names[i] for i in _top_posts[:4]]} extend {_horn_h:.1f} mm above the highest connecting rail "
+                        f"(zmax={_connecting_zmax:.1f} vs post top {bb.zmax:.1f}), leaving tall unbraced horns and poor upper-frame support; "
+                        "position the upper backrest slats / top tie rails across the upper span of the posts starting near the top downward."
+                    ),
+                })
+    # Detect legs whose upper ends/shoulders protrude outside the exact 2D XY boundary of the top seat/table panel
+    _top_panels = [
+        i for i in range(n_solids)
+        if bbs[i].zmin >= bb.zmin + 0.65 * bb.zlen
+        and bbs[i].zmax >= bb.zmax - 1.0
+        and bbs[i].zlen <= 60.0
+        and min(bbs[i].xlen, bbs[i].ylen) >= 180.0
+    ]
+    if len(_top_panels) == 1:
+        _ti = _top_panels[0]
+        _t_pts = sample_solid_xy_points(solids[_ti], samples_per_edge=24)
+        _t_hull = convex_hull_2d(_t_pts)
+        if len(_t_hull) >= 3:
+            _protruding_legs = []
+            for j in range(n_solids):
+                if j == _ti:
+                    continue
+                bj = bbs[j]
+                if bj.zmin <= z_floor_chk + 1.5 and bj.zmax >= bbs[_ti].zmin - 2.0 and bj.zmax <= bbs[_ti].zmax + 2.0 and max(bj.xlen, bj.ylen) <= 150.0:
+                    _top_v = sample_solid_xy_points(solids[j], z_low=bbs[_ti].zmin - 10.0, z_high=bj.zmax + 1.0, samples_per_edge=12)
+                    if _top_v and any(not point_in_convex_hull_mm(pt, _t_hull, tol_mm=1.2) for pt in _top_v):
+                        _protruding_legs.append(j)
+            if _protruding_legs:
+                issues.append({
+                    "sev": "err",
+                    "code": "LEG_TOP_OUTSIDE_SEAT_HULL",
+                    "targets": [names[j] for j in _protruding_legs[:6]],
+                    "fix": (
+                        f"Leg solid(s) {[names[j] for j in _protruding_legs[:6]]} have upper ends/shoulders protruding outside the XY boundary of top panel {names[_ti]}; "
+                        "inset the leg tops cleanly underneath the top panel's XY outline and splay the legs outward toward the floor for anti-tipping stability."
+                    ),
+                })
+    # Detect horizontal stretchers/rails that overshoot past upright legs into empty space or only anchor to 1 upright
+    _uprights = {
+        _u for _u in range(n_solids)
+        if bbs[_u].zmin <= z_floor_chk + 2.0
+        and bbs[_u].zlen >= 0.45 * bb.zlen
+        and max(bbs[_u].xlen, bbs[_u].ylen) <= 0.45 * max(bb.xlen, bb.ylen)
+    }
+    if len(_uprights) >= 3 and bb.zlen >= 350.0:
+        _protruding_stretchers = []
+        for _ri in range(n_solids):
+            if _ri in _uprights:
+                continue
+            _rbb = bbs[_ri]
+            if not (
+                _rbb.zmin > z_floor_chk + 25.0
+                and _rbb.zmax < bb.zmax - 35.0
+                and _rbb.zlen <= 90.0
+                and max(_rbb.xlen, _rbb.ylen) >= 2.2 * _rbb.zlen
+                and max(_rbb.xlen, _rbb.ylen) >= 2.5 * min(_rbb.xlen, _rbb.ylen)
+            ):
+                continue
+            if not (adj[_ri] & _uprights):
+                continue
+            _rests_on_bearer = any(
+                _nj not in _uprights and bbs[_nj].zmax <= _rbb.zmin + 1.0 and bbs[_nj].zmin < _rbb.zmin - 1.0
+                for _nj in adj[_ri]
+            )
+            if _rests_on_bearer:
+                continue
+            _up_pts = []
+            for _u in _uprights:
+                _up_pts.extend(sample_solid_xy_points(solids[_u], z_low=_rbb.zmin - 8.0, z_high=_rbb.zmax + 8.0, samples_per_edge=12))
+            _up_hull = convex_hull_2d(_up_pts)
+            _r_pts = sample_solid_xy_points(solids[_ri], samples_per_edge=8)
+            if len(adj[_ri] & _uprights) < 2 or (len(_up_hull) >= 3 and any(not point_in_convex_hull_mm(pt, _up_hull, tol_mm=14.0) for pt in _r_pts)):
+                _protruding_stretchers.append(_ri)
+        if _protruding_stretchers:
+            issues.append({
+                "sev": "err",
+                "code": "PROTRUDING_STRETCHER_STUB",
+                "targets": [names[_ri] for _ri in _protruding_stretchers[:6]],
+                "fix": (
+                    f"Horizontal stretcher/rail solid(s) {[names[_ri] for _ri in _protruding_stretchers[:6]]} protrude outside the upright leg perimeter "
+                    "or fail to connect two distinct upright legs (remember cq.Workplane(cq.Plane(origin=...)).rect() centers at origin, so use midpoint origin=0.5*(P_a+P_b), NOT P_a, "
+                    "and trim rail ends flush against both mating legs)."
+                ),
+            })
+    unsupported_slats = []
+    for i in range(n_solids):
+        if i in hanging_solids:
+            continue
+        bi = bbs[i]
+        if bi.zmin <= z_floor_chk + 1.0 or bi.zlen < 0.5:
+            continue
+        if not (bi.xlen >= 1.5 * bi.zlen and bi.ylen >= 1.5 * bi.zlen and min(bi.xlen, bi.ylen) < 100.0 and max(bi.xlen, bi.ylen) >= 80.0):
+            continue
+        has_bearing = False
+        for j in adj[i]:
+            bj = bbs[j]
+            if bj.zmin >= bi.zmin - 1.0 or bj.zmax < bi.zmin - 0.5:
+                continue
+            ox = min(bi.xmax, bj.xmax) - max(bi.xmin, bj.xmin)
+            oy = min(bi.ymax, bj.ymax) - max(bi.ymin, bj.ymin)
+            if ox > 1.0 and oy > 1.0:
+                has_bearing = True
+                break
+        if not has_bearing:
+            _tall_fastened = sum(1 for j in coax_fastener_adj[i] if bbs[j].zlen > 2.5 * bi.zlen)
+            _tall_nbrs = sum(1 for j in adj[i] if bbs[j].zlen > 3.0 * bi.zlen)
+            _bears_above = any(
+                bbs[j].zmin >= bi.zmax - 0.5
+                and (min(bi.xmax, bbs[j].xmax) - max(bi.xmin, bbs[j].xmin)) > 1.0
+                and (min(bi.ymax, bbs[j].ymax) - max(bi.ymin, bbs[j].ymin)) > 1.0
+                for j in adj[i]
+            )
+            if _tall_fastened >= 2 or (_bears_above and _tall_nbrs >= 2):
+                has_bearing = True
+        if not has_bearing:
+            unsupported_slats.append(i)
+    if unsupported_slats:
+        u_desc = [f"{names[i]}{_fmt_bb(i)}" for i in unsupported_slats[:6]]
+        issues.append({
+            "sev": "err",
+            "code": "UNSUPPORTED_HORIZONTAL_SLAT",
+            "targets": [names[i] for i in unsupported_slats[:8]],
+            "fix": (
+                f"Flat horizontal slat(s)/bearer(s) with zero underside bearing support: {'; '.join(u_desc)} "
+                "(only butt-touching vertical side walls); seat flat horizontal slats ON TOP of supporting rails/legs "
+                "(slat.zmin == rail.zmax with >=10 mm XY bearing overlap) or mortise/tenon bearers into posts."
+            ),
+        })
+    try:
         if bb.zlen >= 400.0 and n_solids >= 3:
             _g_solids = [i for i in range(n_solids) if bbs[i].zmin <= z_floor_chk + 2.0]
             if len(_g_solids) >= 3:
                 _g_xy = []
                 for _gi in _g_solids:
-                    _gexp = _TopExp_Base(solids[_gi].wrapped, _TopAbs_VTX_Base)
-                    while _gexp.More():
-                        _gp = _BRep_Tool_Base.Pnt_s(_TopoDS_Base.Vertex_s(_gexp.Current()))
-                        if _gp.Z() <= z_floor_chk + 5.0:
-                            _g_xy.append((_gp.X(), _gp.Y()))
-                        _gexp.Next()
+                    _g_xy.extend(sample_solid_xy_points(solids[_gi], z_low=None, z_high=z_floor_chk + 5.0, samples_per_edge=16))
                 _top_cut = bb.zmax - min(60.0, 0.15 * bb.zlen)
                 _t_xy = []
                 for _si in range(n_solids):
                     if bbs[_si].zmax < _top_cut:
                         continue
-                    _texp = _TopExp_Base(solids[_si].wrapped, _TopAbs_VTX_Base)
-                    while _texp.More():
-                        _tp = _BRep_Tool_Base.Pnt_s(_TopoDS_Base.Vertex_s(_texp.Current()))
-                        if _tp.Z() >= _top_cut:
-                            _t_xy.append((_tp.X(), _tp.Y()))
-                        _texp.Next()
+                    _t_xy.extend(sample_solid_xy_points(solids[_si], z_low=_top_cut, z_high=None, samples_per_edge=16))
                 if len(_g_xy) >= 3 and len(_t_xy) >= 3:
                     _bx = max(p[0] for p in _g_xy) - min(p[0] for p in _g_xy)
                     _by = max(p[1] for p in _g_xy) - min(p[1] for p in _g_xy)

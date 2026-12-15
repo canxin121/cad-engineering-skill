@@ -47,15 +47,15 @@ All 17 diverse MUSE tasks below were freshly generated in a **single unified run
 | `plant_shelf` | 36 / 36 | `630.0 × 310.0 × 750.0` | 0 | ✅ PASS |
 | `stool_octagon` | 11 / 11 | `352.0 × 352.0 × 464.0` | 0 | ✅ PASS |
 | `laptop_stand_2` | 5 / 5 | `800.0 × 800.0 × 347.0` | 0 | ✅ PASS |
-| `vase_wave_twist` | 1 / 1 | `101.0 × 100.9 × 230.0` | 0 | ✅ PASS |
+| `vase_wave_twist` | 1 / 1 | `103.0 × 103.6 × 230.0` | 0 | ✅ PASS |
 | `bookshelf` | 44 / 44 | `600.0 × 280.0 × 1200.0` | 0 | ✅ PASS |
 | `shoe_rack` | 38 / 38 | `600.0 × 280.0 × 500.0` | 0 | ✅ PASS |
 | `workbench` | 39 / 39 | `1200.0 × 600.0 × 864.0` | 0 | ✅ PASS |
 | `chair_ladder` | 8 / 8 | `420.0 × 400.0 × 900.0` | 0 | ✅ PASS |
 | `chair_2_rocker` | 2 / 2 | `674.0 × 460.0 × 872.0` | 0 | ✅ PASS |
 | `stool_hex_bar` | 13 / 13 | `344.0 × 344.0 × 720.0` | 0 | ✅ PASS |
-| `stool_round_tripod` | 7 / 7 | `344.0 × 344.0 × 454.0` | 0 | ✅ PASS |
-| `laptop_stand_1` | 3 / 3 | `30.0 × 200.0 × 85.0` | 0 | ✅ PASS |
+| `stool_round_tripod` | 7 / 7 | `344.0 × 344.0 × 454.1` | 0 | ✅ PASS |
+| `laptop_stand_1` | 3 / 3 | `200.0 × 30.0 × 85.0` | 0 | ✅ PASS |
 | `coat_rack` | 23 / 23 | `530.0 × 360.0 × 1700.0` | 0 | ✅ PASS |
 | `cnc_table_dining_trestle` | 4 / 4 | `1600.0 × 820.0 × 750.0` | 0 | ✅ PASS |
 | `cnc_tv_stand_asym_media` | 9 / 9 | `1640.0 × 420.0 × 500.0` | 0 | ✅ PASS |
@@ -77,7 +77,7 @@ All 17 diverse MUSE tasks below were freshly generated in a **single unified run
 
 ![Slotted Ergonomic Laptop Stand](docs/assets/showcase/compare_laptop_stand_2.png)
 
-### 5. Twisted Wave Organic Vase (`vase_wave_twist`, 1 parts)
+### 5. Twisted Wave Organic Vase (`vase_wave_twist`, 1 part)
 
 ![Twisted Wave Organic Vase](docs/assets/showcase/compare_vase_wave_twist.png)
 
