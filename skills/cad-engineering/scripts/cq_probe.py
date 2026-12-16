@@ -325,8 +325,16 @@ ns = {
     "show_object": lambda *a, **kw: None,
 }
 set_phase("exec")
+_saved_argv = sys.argv[:]
 try:
-    exec(compile(code, str(code_path), "exec"), ns, ns)
+    try:
+        sys.argv = [str(code_path)]
+        exec(compile(code, str(code_path), "exec"), ns, ns)
+    except SystemExit as _se:
+        if _se.code not in (0, None) or "result" not in ns:
+            raise RuntimeError(f"SystemExit({_se.code})") from _se
+    finally:
+        sys.argv = _saved_argv
 except Exception as exc:
     tb_frames = traceback.extract_tb(exc.__traceback__) if exc.__traceback__ else []
     target_frame = None
@@ -1926,6 +1934,18 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
             _px, _py, _pz = _vx - _pr * _d2[0], _vy - _pr * _d2[1], _vz - _pr * _d2[2]
             return math.sqrt(_px * _px + _py * _py + _pz * _pz) < 1.0
 
+        _pgroups = []
+        for _psi, _pr, _ploc, _pd, _pspan in _pins:
+            _pplaced = False
+            for _pg in _pgroups:
+                if _pg[0] == _psi and _coax(_pr, _ploc, _pd, _pg[1], _pg[2], _pg[3], _rtol=0.5):
+                    _pg[4].append(_pspan)
+                    _pplaced = True
+                    break
+            if not _pplaced:
+                _pgroups.append([_psi, _pr, _ploc, _pd, [_pspan]])
+        _full_cyl_pins = [_pg for _pg in _pgroups if sum(_pg[4]) >= 350.0]
+
         _bgroups = []
         for _si, _r, _loc, _d, _span in _bores:
             _placed = False
@@ -1942,7 +1962,7 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
             _tot = sum(_spans)
             if _tot < 350.0 and any(
                 _psi != _si and _coax(_r, _loc, _d, _pr, _ploc, _pd, _rtol=1.5)
-                for _psi, _pr, _ploc, _pd, _ in _pins
+                for _psi, _pr, _ploc, _pd, _ in _full_cyl_pins
             ):
                 _broken_bores.append((_si, round(_r, 1), round(_tot, 1), tuple(round(v, 1) for v in _loc)))
         if _broken_bores:

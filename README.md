@@ -5,25 +5,47 @@
 [![Benchmark](https://img.shields.io/badge/MUSE-106%2F106%20(100.0%25)-2EA44F)](#benchmark-results-muse-106-tasks)
 [![Skill](https://img.shields.io/badge/skill-zero--dependency-success)](#using-the-skill)
 
-A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents—paired with a deterministic geometry & assembly verification CLI (`cad_kit.py`) and evaluated on the full **106-task [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery benchmark**.
+A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents—paired with a deterministic geometry & assembly verification CLI (`cad_kit.py`) and evaluated across multiple frontier models on the full **106-task [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery benchmark**.
 
 ---
 
 ## Highlights
 
-- **Drop-in Agent Skill (`skills/cad-engineering/`)**: Concise `SKILL.md` with on-demand engineering references and zero external runtime dependencies beyond Python stdlib + the host CAD kernel.
+- **Drop-in Agent Skill (`skills/cad-engineering/`)**: Concise 56-line `SKILL.md` with on-demand engineering references and zero external runtime dependencies beyond Python stdlib + the host CAD kernel.
 - **Deterministic Geometry & Assembly Verification (`cad_kit.py`)**:
   - OCCT validity, watertightness, manifoldness, and bounding-box checks.
   - Pairwise solid interpenetration (`<= 1%` threshold) and `DISCONNECTED_ASSEMBLY` per-part gap/`dxyz` localization.
-  - Physics-based coaxial mating-hole & pin verification (`MISALIGNED_MATING_HOLES`), STEP round-trip re-import validation, and `45s` fail-fast execution guard.
+  - Physics-based coaxial mating-hole & pin verification (`MISALIGNED_MATING_HOLES`), anti-tipping stability (`COM_OUTSIDE_FOOTPRINT`), material-efficiency & ergonomic checks, STEP round-trip re-import validation, and `45s` fail-fast execution guard.
   - **Pass-Minimal JSON** (`~376 B` on clean pass) to minimize context tokens, with 4-way parallel SVG→PNG rendering and lightweight `overview.png` (`~9 KB`) on demand.
-- **Benchmark-Agnostic & Battle-Tested**: Strictly free of benchmark-specific leakage, achieving **100.0% Pass@3 (106/106)** (`88/106` = **83.0% Pass@1**, vs. `65/106` = `61.3%` baseline) with **0 baseline-only wins** under unified physics & ergonomic preflight.
+- **Benchmark-Agnostic & Multi-Model Verified**: Strictly free of benchmark-specific leakage (`35/35` unit tests passing), achieving **106/106 (100.0%)** on `gpt-6.2-sol` (vs. `85/106` baseline) and **106/106 (100.0%)** on `gpt-6-luna` (vs. `65/106` baseline) under unified physics & ergonomic preflight.
 
 ---
 
 ## Benchmark Results (MUSE 106 Tasks)
 
-Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` reasoning effort), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (clean working directory per attempt, no session resume, stopping on first pass) under strict geometry, connectivity, interference, and coaxial mating-hole verification:
+Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effort), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`fresh_pass@3_no_resume`, clean working directory per attempt, no session resume, stopping on first pass):
+
+- **Unified Multi-Model Interactive Hub**: [`docs/index.html`](docs/index.html) — switch between models or view **side-by-side 106-task comparisons** offline in any browser.
+
+| Model | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Paired Win / Loss | Avg Attempts | Avg Wall Time | Avg Input Tokens | 106-Task Visual Gallery |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`gpt-6.2-sol`** | `85 / 106` (80.2%, p@1 `80`) | **`106 / 106` (100.0%, +19.8 pp, p@1 `102`)** | `+21 / -0` | `1.47 → 1.04` | `336.7s → 272.1s` | `1252.2k → 1152.4k` | [HTML](docs/benchmarks/muse/gpt-6.2-sol/index.html) · [MD](docs/benchmarks/muse/gpt-6.2-sol/GALLERY.md) |
+| **`gpt-6-luna`** | `65 / 106` (61.3%, p@1 `44`) | **`106 / 106` (100.0%, +38.7 pp, p@1 `88`)** | `+41 / -0` | `2.06 → 1.19` | `307.8s → 242.4s` | `1193.7k → 883.9k` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
+
+### `gpt-6.2-sol` — 5-Slice Breakdown (`results/muse/gpt-6.2-sol/`)
+
+| Slice | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Avg Attempts (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **All Tasks (106)** | `85 / 106` (80.2%, p@1 `80`) | **`106 / 106` (100.0%, +19.8 pp, p@1 `102`)** | `1.47 → 1.04` | `336.7s → 272.1s` (**-19.2%**) | `1252.2k → 1152.4k` (**-8.0%**) | `5,582 → 3,029` (**-45.7%**) | `5.90 → 6.08` (**+3.1%**) |
+| **Assemblies (69)** | `50 / 69` (72.5%, p@1 `45`) | **`69 / 69` (100.0%, +27.5 pp, p@1 `65`)** | `1.67 → 1.06` | `410.2s → 279.7s` (**-31.8%**) | `1514.0k → 1142.9k` (**-24.5%**) | `6,784 → 3,257` (**-52.0%**) | `6.87 → 5.77` (**-16.0%**) |
+| **Single Parts (37)** | `35 / 37` (94.6%, p@1 `35`) | **`37 / 37` (100.0%, +5.4 pp, p@1 `37`)** | `1.11 → 1.00` | `199.7s → 257.9s` (**+29.1%**) | `764.2k → 1170.0k` (**+53.1%**) | `3,342 → 2,604` (**-22.1%**) | `4.08 → 6.68` (**+63.7%**) |
+| **Hard Assemblies ≥10p (21)** | `12 / 21` (57.1%, p@1 `10`) | **`21 / 21` (100.0%, +42.9 pp, p@1 `19`)** | `2.05 → 1.10` | `532.2s → 348.2s` (**-34.6%**) | `1690.9k → 1142.0k` (**-32.5%**) | `8,268 → 3,187` (**-61.5%**) | `7.71 → 6.19` (**-19.7%**) |
+| **Holdout Split (96)** | `80 / 96` (83.3%, p@1 `75`) | **`96 / 96` (100.0%, +16.7 pp, p@1 `92`)** | `1.42 → 1.04` | `325.9s → 278.2s` (**-14.6%**) | `1185.1k → 1167.7k` (**-1.5%**) | `5,309 → 3,026` (**-43.0%**) | `5.55 → 6.21` (**+11.9%**) |
+
+- **Paired Win/Loss (`gpt-6.2-sol`, 106 tasks)**: Both Pass `85` | **Skill-Only Win `21`** | Base-Only Win `0` | Both Fail `0`.
+- **Visual Galleries (`gpt-6.2-sol`)**: [Interactive HTML Gallery](docs/benchmarks/muse/gpt-6.2-sol/index.html) · [Full 106-Task Markdown Index](docs/benchmarks/muse/gpt-6.2-sol/GALLERY.md)
+
+### `gpt-6-luna` — 5-Slice Breakdown (`results/muse/gpt-6-luna/`)
 
 | Slice | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Avg Attempts (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -33,16 +55,14 @@ Full run across **all 106 MUSE CadQuery tasks** (`codex` + `gpt-6-luna`, `high` 
 | **Hard Assemblies ≥10p (21)** | `3 / 21` (14.3%, p@1 `1`) | **`21 / 21` (100.0%, +85.7 pp, p@1 `13`)** | `2.86 → 1.48` | `445.5s → 384.6s` (**-13.7%**) | `1825.9k → 1280.5k` (**-29.9%**) | `10,546 → 6,721` (**-36.3%**) | `13.24 → 10.00` (**-24.5%**) |
 | **Holdout Split (96)** | `62 / 96` (64.6%, p@1 `43`) | **`96 / 96` (100.0%, +35.4 pp, p@1 `81`)** | `1.98 → 1.18` | `292.6s → 231.0s` (**-21.1%**) | `1118.0k → 836.5k` (**-25.2%**) | `5,585 → 3,936` (**-29.5%**) | `8.33 → 6.44` (**-22.7%**) |
 
-- **Paired Win/Loss (106 tasks, Pass@3)**: Both Pass `65` | **Skill-Only Win `41`** | Base-Only Win `0` | Both Fail `0`.
-- **Full 106-Task 3-Column Visual Galleries (`Official MUSE GT | Baseline | With-Skill`)**:
-  - **Interactive Offline HTML Gallery**: [`docs/gallery/index.html`](docs/gallery/index.html) (search, filter by outcome/mode, click-to-zoom `1800 × 620` VTK renders)
-  - **Complete 106-Task Markdown Visual Index**: [`docs/MUSE_106_GALLERY.md`](docs/MUSE_106_GALLERY.md) (all 106 3-column comparison cards embedded directly)
+- **Paired Win/Loss (`gpt-6-luna`, 106 tasks)**: Both Pass `65` | **Skill-Only Win `41`** | Base-Only Win `0` | Both Fail `0`.
+- **Visual Galleries (`gpt-6-luna`)**: [Interactive HTML Gallery](docs/benchmarks/muse/gpt-6-luna/index.html) · [Full 106-Task Markdown Index](docs/benchmarks/muse/gpt-6-luna/GALLERY.md)
 
 ---
 
-## Unified Visual Showcase: Official Reference vs. Baseline vs. With-Skill (17 / 17 PASS)
+## Unified Visual Showcase: Official Reference vs. Baseline vs. With-Skill (`gpt-6.2-sol`, 17 / 17 PASS)
 
-All 17 diverse MUSE tasks below were freshly generated in a **single unified run** using the latest strictly general, benchmark-agnostic `cad-engineering` skill (`SKILL.md` + `cq_probe.py`) — enforcing watertight/manifold B-rep geometry, 0 rigid-body interference, coaxial fastener alignment, anti-tipping stability (`COM_OUTSIDE_FOOTPRINT`, `NARROW_UNSTABLE_BASE`), upper-span ergonomic framing (`UNBRACED_TOP_POST_HORNS`), upward gravity-retaining hook geometry (`DOWNWARD_CANTILEVER_TIP`), and material-efficient open frames / interior lightening cutouts (`EXCESSIVE_SOLID_SHEET_WALL`). All 3-column views (**Official GT | Baseline | With-Skill**) are rendered with a Z-buffered VTK CAD renderer with crisp B-rep feature edges.
+All 17 representative MUSE tasks below are rendered directly from `docs/benchmarks/muse/gpt-6.2-sol/comparisons/` (**Official MUSE GT | Baseline | With-Skill**, `1800 × 620` Z-buffered VTK CAD studio views with B-rep feature edges). For all 106 tasks across every model, open [`docs/index.html`](docs/index.html).
 
 | Task | Parts (Target / Actual) | Bounding Box (mm) | Overlaps | Strict Physics Preflight |
 | :--- | :---: | :---: | :---: | :---: |
@@ -55,7 +75,7 @@ All 17 diverse MUSE tasks below were freshly generated in a **single unified run
 | `shoe_rack` | 38 / 38 | `600.0 × 280.0 × 500.0` | 0 | ✅ PASS |
 | `workbench` | 39 / 39 | `1200.0 × 600.0 × 864.0` | 0 | ✅ PASS |
 | `chair_ladder` | 8 / 8 | `420.0 × 400.0 × 900.0` | 0 | ✅ PASS |
-| `chair_2_rocker` | 2 / 2 | `674.0 × 460.0 × 872.0` | 0 | ✅ PASS |
+| `chair_2_rocker` | 2 / 2 | `669.0 × 460.0 × 872.0` | 0 | ✅ PASS |
 | `stool_hex_bar` | 13 / 13 | `344.0 × 344.0 × 720.0` | 0 | ✅ PASS |
 | `stool_round_tripod` | 7 / 7 | `344.0 × 344.0 × 454.0` | 0 | ✅ PASS |
 | `laptop_stand_1` | 3 / 3 | `30.0 × 200.0 × 85.0` | 0 | ✅ PASS |
@@ -66,71 +86,71 @@ All 17 diverse MUSE tasks below were freshly generated in a **single unified run
 
 ### 1. Double-Back Dining Chair (`chair_3_double_back`, 28 parts)
 
-![Double-Back Dining Chair](docs/assets/showcase/compare_chair_3_double_back.png)
+![Double-Back Dining Chair](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_chair_3_double_back.png)
 
 ### 2. Multi-Tier Plant Shelf (`plant_shelf`, 36 parts)
 
-![Multi-Tier Plant Shelf](docs/assets/showcase/compare_plant_shelf.png)
+![Multi-Tier Plant Shelf](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_plant_shelf.png)
 
 ### 3. Octagonal Splayed Stool (`stool_octagon`, 11 parts)
 
-![Octagonal Splayed Stool](docs/assets/showcase/compare_stool_octagon.png)
+![Octagonal Splayed Stool](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_stool_octagon.png)
 
 ### 4. Slotted Ergonomic Laptop Stand (`laptop_stand_2`, 5 parts)
 
-![Slotted Ergonomic Laptop Stand](docs/assets/showcase/compare_laptop_stand_2.png)
+![Slotted Ergonomic Laptop Stand](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_laptop_stand_2.png)
 
 ### 5. Twisted Wave Organic Vase (`vase_wave_twist`, 1 part)
 
-![Twisted Wave Organic Vase](docs/assets/showcase/compare_vase_wave_twist.png)
+![Twisted Wave Organic Vase](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_vase_wave_twist.png)
 
 ### 6. Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts)
 
-![Tall Multi-Tier Bookshelf](docs/assets/showcase/compare_bookshelf.png)
+![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_bookshelf.png)
 
 ### 7. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts)
 
-![Three-Tier Slatted Shoe Rack](docs/assets/showcase/compare_shoe_rack.png)
+![Three-Tier Slatted Shoe Rack](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_shoe_rack.png)
 
 ### 8. Heavy-Duty Timber Workbench (`workbench`, 39 parts)
 
-![Heavy-Duty Timber Workbench](docs/assets/showcase/compare_workbench.png)
+![Heavy-Duty Timber Workbench](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_workbench.png)
 
 ### 9. Ladder-Back Dining Chair (`chair_ladder`, 8 parts)
 
-![Ladder-Back Dining Chair](docs/assets/showcase/compare_chair_ladder.png)
+![Ladder-Back Dining Chair](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_chair_ladder.png)
 
 ### 10. Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts)
 
-![Curved Z-Cantilever Rocking Chair](docs/assets/showcase/compare_chair_2_rocker.png)
+![Curved Z-Cantilever Rocking Chair](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_chair_2_rocker.png)
 
 ### 11. Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts)
 
-![Hexagonal Tall Bar Stool](docs/assets/showcase/compare_stool_hex_bar.png)
+![Hexagonal Tall Bar Stool](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_stool_hex_bar.png)
 
 ### 12. Round Tripod Stool (`stool_round_tripod`, 7 parts)
 
-![Round Tripod Stool](docs/assets/showcase/compare_stool_round_tripod.png)
+![Round Tripod Stool](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_stool_round_tripod.png)
 
 ### 13. Compact Sloped Laptop Stand (`laptop_stand_1`, 3 parts)
 
-![Compact Sloped Laptop Stand](docs/assets/showcase/compare_laptop_stand_1.png)
+![Compact Sloped Laptop Stand](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_laptop_stand_1.png)
 
 ### 14. Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts)
 
-![Tall Frame Coat Rack with Bottom Shelf](docs/assets/showcase/compare_coat_rack.png)
+![Tall Frame Coat Rack with Bottom Shelf](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_coat_rack.png)
 
 ### 15. CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts)
 
-![CNC Dining Trestle Table](docs/assets/showcase/compare_cnc_table_dining_trestle.png)
+![CNC Dining Trestle Table](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_cnc_table_dining_trestle.png)
 
 ### 16. Asymmetric Multi-Bay CNC TV Stand (`cnc_tv_stand_asym_media`, 9 parts)
 
-![Asymmetric Multi-Bay CNC TV Stand](docs/assets/showcase/compare_cnc_tv_stand_asym_media.png)
+![Asymmetric Multi-Bay CNC TV Stand](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_cnc_tv_stand_asym_media.png)
 
 ### 17. Over-the-Door Hook Rack (`over_the_door_hook`, 21 parts)
 
-![Over-the-Door Hook Rack](docs/assets/showcase/compare_over_the_door_hook.png)
+![Over-the-Door Hook Rack](docs/benchmarks/muse/gpt-6.2-sol/comparisons/compare_over_the_door_hook.png)
 
 ---
 
@@ -153,22 +173,17 @@ python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render
 
 ---
 
-## Benchmark Harness (MUSE)
-
-| Benchmark | Backend | Modality | Tasks |
-| :--- | :--- | :--- | :---: |
-| [MUSE](https://dong7313.github.io/muse-benchmark/) | CadQuery | Text | 106 |
-
-### Setup & Development
+## Running Multi-Model MUSE Evaluations
 
 ```bash
-# Install Python dependencies with uv
-make sync
+# Run full 106-task MUSE benchmark (baseline + with_skill) for any model -> results/muse/<model>/
+/tmp/cq-venv/bin/python experiments/run_muse_model.py --model gpt-6.2-sol --workers 10
+
+# Synchronize docs/benchmarks/muse/<model>/, docs/index.html, and README.md
+/tmp/cq-venv/bin/python scripts/build_docs_galleries.py
 
 # Run unit tests, bytecode compile check, and ruff lint
-make test
-make compile-check
-make lint
+make lint && make compile-check && make test
 ```
 
 ---
@@ -177,18 +192,32 @@ make lint
 
 ```text
 cad-engineering-skill/
-├── skills/cad-engineering/          # Self-contained drop-in agent skill
-│   ├── SKILL.md                     # Core workflow & CadQuery modeling rules
-│   ├── references/                  # On-demand engineering references
-│   └── scripts/                     # Zero-dependency verification toolkit
-│       ├── cad_kit.py               # Unified CLI (doctor, inspect, check-cq, check-fc)
-│       ├── cq_probe.py              # CadQuery/OCCT geometry, assembly & STEP probe
-│       └── static_checks.py         # AST / static CAD lint checks
-├── docs/                            # 106-task VTK 3-column galleries (gallery/index.html, MUSE_106_GALLERY.md, assets/)
-├── cadprobe/                        # Benchmark registry, paths & task loaders
-├── experiments/                     # Evaluation & scoring runners
-├── data/                            # Benchmark task catalog
-├── tests/                           # Unit tests for toolkit & benchmarks
+├── skills/cad-engineering/                # Self-contained drop-in agent skill
+│   ├── SKILL.md                           # Core workflow & first-principles CAD rules (56 lines)
+│   ├── references/                        # On-demand engineering references
+│   └── scripts/                           # Zero-dependency verification toolkit
+│       ├── cad_kit.py                     # Unified CLI (doctor, inspect, check-cq, check-fc)
+│       ├── cq_probe.py                    # CadQuery/OCCT geometry, assembly & physics probe
+│       └── static_checks.py               # AST / static CAD lint checks
+├── docs/                                  # Multi-model 106-task VTK visual comparison galleries
+│   ├── index.html                         # Unified Multi-Model Interactive Hub (model switcher & side-by-side)
+│   └── benchmarks/muse/
+│       ├── gpt-6.2-sol/                   # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
+│       └── gpt-6-luna/                    # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
+├── results/muse/                          # Raw model-namespaced run artifacts (git-ignored)
+│   ├── gpt-6.2-sol/                       # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
+│   └── gpt-6-luna/                        # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
+├── experiments/
+│   ├── run_muse_model.py                  # Multi-model 106-task runner & VTK comparison card builder
+│   ├── evaluate.py                        # Cohort evaluation entry point
+│   └── score.py                           # Multi-benchmark scoring dispatcher
+├── scripts/
+│   ├── render_vtk_cad.py                  # Offscreen VTK Z-Buffer B-rep CAD renderer
+│   ├── build_docs_galleries.py            # Multi-model docs/ & README synchronizer
+│   └── sync_benchmarks.py                 # Benchmark vendor sync utility
+├── cadprobe/                              # Benchmark registry, paths & task loaders
+├── data/                                  # Benchmark task catalog & canonical prompt templates
+├── tests/                                 # Unit tests for toolkit & benchmark agnosticism
 ├── Makefile
 └── pyproject.toml
 ```
