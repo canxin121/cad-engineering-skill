@@ -226,7 +226,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_cq.add_argument("--full", action="store_true", help="Include full verbose diagnostic details.")
     p_cq.add_argument("--python", default=None, help="Optional Python executable with cadquery.")
-    p_cq.add_argument("--timeout", type=int, default=45, help="Subprocess timeout in seconds (default: 45).")
+    p_cq.add_argument("--timeout", type=int, default=120, help="Subprocess timeout in seconds (default: 120).")
     _add_format_flags(p_cq)
 
     p_fc = sub.add_parser("check-fc", help="Static (.py) or dynamic/archive (.FCStd) FreeCAD probe.")
