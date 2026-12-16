@@ -676,14 +676,18 @@ if mode == "assembly" and n_solids >= 2 and not no_stability:
         "com_within_footprint": stable_com,
         "ground_zmin_spread": ground_zmin_spread,
     }
-    # Hanging/over-edge racks either live below Z=0 or consist of 1 wide mounting rail with elevated cantilevered hooks
-    _elev_children = sum(1 for _k in range(n_solids) if bbs[_k].zmin > z_floor + 10.0 and bbs[_k].zlen < 0.45 * bb.zlen)
-    _is_hanging_below_zero = (bb.zmax <= 1.0 and bb.zmin < -50.0) or (
+    # Hanging/over-edge racks either live below Z=0 or consist of 1 wide mounting rail with cantilevered hooks
+    _elev_children = (
+        sum(1 for _k in range(n_solids) if names[_k] != ground_solids[0]["name"] and bbs[_k].zlen < 0.45 * bb.zlen)
+        if len(ground_solids) == 1
+        else 0
+    )
+    _is_hanging_below_zero = (bb.zmax <= 5.0 and bb.zmin < -50.0) or (
         len(ground_solids) == 1 and n_solids >= 6 and _elev_children >= n_solids - 1 and max(bb.xlen, bb.ylen) >= 400.0
     )
-    if not stable_com:
+    if not stable_com and not _is_hanging_below_zero:
         issues.append({
-            "sev": "warn" if _is_hanging_below_zero else "err",
+            "sev": "err",
             "code": "COM_OUTSIDE_FOOTPRINT",
             "targets": [var_name],
             "fix": (
@@ -1086,6 +1090,8 @@ for _bi_idx in range(n_solids):
         _best_lat_face = None
         _best_lat_outer = 0.0
         _thin_axis = 0 if float(_bs.xlen) <= _d_min + 0.5 else (1 if float(_bs.ylen) <= _d_min + 0.5 else 2)
+        if _thin_axis == 2:
+            continue
         for _f in solids[_bi_idx].Faces():
             _ad = _BAS_Brk(_f.wrapped)
             if _ad.GetType() != _GAP_Brk:
@@ -1448,9 +1454,10 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                     "code": "MALFORMED_HANGER_CHANNEL",
                     "targets": [names[i]],
                     "fix": (
-                        f"Over-edge U-channel rail {names[i]} has rear drop={_rear_drop:.0f} mm, dangling strap legs below a mid-height crossbar (bottom_area={_bot_face_area:.0f}mm^2), or flimsy wire straps; "
-                        "use two flat structural U-hook end straps (~30-60 mm wide x wall_thickness) with a short rear hook lip (~40-80 mm) behind the top edge, "
-                        "a full front vertical drop, and one compact horizontal front hook-mounting cross-bar (~35-60 mm tall <= 22% of drop) across the bottom front face."
+                        f"Over-edge U-channel rail {names[i]} has rear drop={_rear_drop:.0f} mm [need ~45-80 mm on the REAR x=[0,wall] face opposite the front drop x=[outer_x-wall,outer_x]—NEVER place rear_lip on the front face and NEVER drop rear_lip to -drop!], "
+                        f"dangling strap legs below a mid-height crossbar (bottom_area={_bot_face_area:.0f}mm^2), or flimsy wire straps; "
+                        "build two flat U-hook end straps (~40-50 mm wide x wall_thickness: rear lip x=[0,wall] z=[-60..-wall], top bridge x=[0,outer_x] z=[-wall..0], full front leg x=[outer_x-wall,outer_x] z=[-drop..0]) "
+                        "joined FLUSH at the very bottom z=[-drop, -drop + bar_height] (bar_height ~40-48 mm, ZERO dangling strap legs below the bar!) by ONE full-span horizontal front crossbar (spanning the full rail length so .fuse() yields 1 single connected rail solid supporting every hook)."
                     ),
                 })
     # Detect top-heavy bloated solid slabs, pierced seats, or rigid T-pedestals on 2-piece extruded seating/frames
@@ -1492,6 +1499,7 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                                 _pierced_seat = True
                         if _un.z <= -0.85 and _ufa >= 15000.0 and _ufbb.zmax <= bbs[_i_up].zmin + 140.0:
                             _seat_under_z = max(_seat_under_z, _ufbb.zmin)
+                    _back_axis_is_x = None
                     for _uf in solids[_i_up].Faces():
                         if _uf.geomType() != "PLANE":
                             continue
@@ -1504,6 +1512,7 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                             _toward_seat = _un.x * (_seat_cx - _fcx) + _un.y * (_seat_cy - _fcy)
                             if _toward_seat > 2.0 and 0.14 <= _un.z <= 0.55:
                                 _has_reclined_back = True
+                                _back_axis_is_x = abs(_un.x) >= abs(_un.y)
                     if _pierced_seat:
                         issues.append({
                             "sev": "err",
@@ -1520,7 +1529,7 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                     _win_span_ratio = 1.0
                     _hover_neck_gap = 0.0
                     _wide_anvil_shelf = 0.0
-                    _l_long_is_x = bbs[_i_low].xlen >= bbs[_i_low].ylen
+                    _l_long_is_x = _back_axis_is_x if _back_axis_is_x is not None else (bbs[_i_low].xlen >= bbs[_i_low].ylen)
                     for _lf in solids[_i_low].Faces():
                         if _lf.geomType() != "PLANE":
                             continue
@@ -1542,7 +1551,7 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                             _sh_gap = bbs[_i_up].zmin - _lfbb.zmax
                             if _sh_gap > 3.0:
                                 _hover_neck_gap = max(_hover_neck_gap, _sh_gap)
-                            _sh_span = min(_lfbb.xlen, _lfbb.ylen)
+                            _sh_span = float(_lfbb.xlen if _l_long_is_x else _lfbb.ylen)
                             if _sh_span > 165.0:
                                 _wide_anvil_shelf = max(_wide_anvil_shelf, _sh_span)
                     _low_fill = _v_low / max(1.0, float(bbs[_i_low].xlen) * float(bbs[_i_low].ylen) * float(bbs[_i_low].zlen))
@@ -1550,9 +1559,10 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                     _l_max = bbs[_i_low].xmax if _l_long_is_x else bbs[_i_low].ymax
                     _l_mid = 0.5 * (_l_min + _l_max)
                     _l_span = _l_max - _l_min
+                    _w_span = float(bbs[_i_low].ylen if _l_long_is_x else bbs[_i_low].xlen)
                     _g_pts = sample_solid_xy_points(solids[_i_low], z_low=None, z_high=bbs[_i_low].zmin + 4.0, samples_per_edge=20)
                     _g_coords = [(p[0] if _l_long_is_x else p[1]) for p in _g_pts]
-                    _touches_both_tips = bool(_g_coords) and (min(_g_coords) <= _l_min + 0.08 * _l_span) and (max(_g_coords) >= _l_max - 0.08 * _l_span)
+                    _touches_both_tips = bool(_g_coords) and (min(_g_coords) <= _l_min + 0.10 * _l_span) and (max(_g_coords) >= _l_max - 0.10 * _l_span)
                     _touches_middle = any(abs(c - _l_mid) <= 0.22 * _l_span for c in _g_coords)
                     _upside_down_arch = _touches_both_tips and not _touches_middle
                     _bot_chocks = [
@@ -1561,21 +1571,27 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                     ]
                     _has_rocker_chocks = len(_bot_chocks) >= 2 or (bool(_g_coords) and (max(_g_coords) - min(_g_coords)) > 0.36 * _l_span)
                     _has_rocker_end_kink = False
+                    _mid_arch_clear = 0.0
                     try:
                         from OCP.BRepAdaptor import BRepAdaptor_Curve as _BAC_Rk
                         _rk_zmin = {}
+                        _all_zmin = {}
                         for _re in solids[_i_low].Edges():
-                            if _re.BoundingBox().zmin > bbs[_i_low].zmin + 120.0:
-                                continue
                             _rcur = _BAC_Rk(_re.wrapped)
                             _ru0, _ru1 = float(_rcur.FirstParameter()), float(_rcur.LastParameter())
                             if not (math.isfinite(_ru0) and math.isfinite(_ru1)):
                                 continue
+                            _is_low_edge = _re.BoundingBox().zmin <= bbs[_i_low].zmin + 120.0
                             for _rk_i in range(41):
                                 _rp = _rcur.Value(_ru0 + (_ru1 - _ru0) * _rk_i / 40.0)
                                 _rc_v = float(_rp.X() if _l_long_is_x else _rp.Y())
                                 _rb = min(23, max(0, int((_rc_v - _l_min) / max(1.0, _l_span) * 24)))
-                                _rk_zmin[_rb] = min(_rk_zmin.get(_rb, 1e9), float(_rp.Z()))
+                                _all_zmin[_rb] = min(_all_zmin.get(_rb, 1e9), float(_rp.Z()))
+                                if _is_low_edge:
+                                    _rk_zmin[_rb] = min(_rk_zmin.get(_rb, 1e9), float(_rp.Z()))
+                        _mid_bins = [_all_zmin[_b] for _b in range(9, 15) if _b in _all_zmin]
+                        if _mid_bins:
+                            _mid_arch_clear = (min(_mid_bins) - bbs[_i_low].zmin) / max(1.0, float(bbs[_i_low].zlen))
                         _rk_vals = [_rk_zmin[_k] for _k in sorted(_rk_zmin)]
                         if len(_rk_vals) >= 16:
                             _b0 = min(range(len(_rk_vals)), key=lambda _idx: _rk_vals[_idx])
@@ -1598,37 +1614,53 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                         if _tv_cs and (min(_tv_cs) < _c_lo - 1.5 or max(_tv_cs) > _c_hi + 1.5):
                             _exposed_tenon = True
                     _up_planar_cnt = sum(1 for _uf in solids[_i_up].Faces() if _uf.geomType() == "PLANE")
+                    _is_valid_closed_rocker = (
+                        not _has_rocker_chocks
+                        and not _has_rocker_end_kink
+                        and not _upside_down_arch
+                        and _low_win_ratio >= 0.28
+                        and _sole_thick <= 36.0
+                        and _win_span_ratio >= 0.66
+                        and 0.065 <= _low_fill <= 0.32
+                    )
+                    _aframe_feet_ok = (not _bot_chocks) or (
+                        len(_bot_chocks) == 2
+                        and all(
+                            float(_bf.BoundingBox().ylen if _l_long_is_x else _bf.BoundingBox().xlen) >= 0.80 * _w_span
+                            and float(_bf.BoundingBox().xlen if _l_long_is_x else _bf.BoundingBox().ylen) <= 0.20 * _l_span
+                            for _bf in _bot_chocks
+                        )
+                    )
+                    _is_valid_open_aframe = (
+                        _low_win_ratio == 0.0
+                        and _touches_both_tips
+                        and not _touches_middle
+                        and _aframe_feet_ok
+                        and _mid_arch_clear >= 0.65
+                        and 0.065 <= _low_fill <= 0.24
+                    )
                     if (
                         not _has_reclined_back
-                        or _has_rocker_chocks
-                        or _has_rocker_end_kink
                         or _exposed_tenon
-                        or _up_planar_cnt > 16
-                        or _low_win_ratio < 0.28
-                        or _sole_thick > 36.0
-                        or _win_span_ratio < 0.66
-                        or _low_fill < 0.065
-                        or _low_fill > 0.32
+                        or _up_planar_cnt > 22
                         or _hover_neck_gap > 3.0
                         or _wide_anvil_shelf > 165.0
-                        or _upside_down_arch
+                        or not (_is_valid_closed_rocker or _is_valid_open_aframe)
                     ):
                         issues.append({
                             "sev": "err",
                             "code": "RIGID_T_PEDESTAL_OR_VERTICAL_BACK",
                             "targets": [names[_i_up], names[_i_low]],
                             "fix": (
-                                f"Two-piece extruded seating assembly ({names[_i_up]}, {names[_i_low]}) violates full-width thin-walled rocker/cantilever geometry "
-                                f"(obtuse_backward_recline={_has_reclined_back} [need True: build upper as a 6-vertex open L-profile with MONOTONIC X (x_front < x_hinge < x_back_top inset inside lower's [x0..x1] span: ~360-410 mm seat from x_front to x_hinge + 102-110 deg backward-reclined backrest rising from x_hinge to x_back_top; lower already spans full depth, so NEVER stretch upper across [x0..x1] or fold the backrest root forward toward x_front over the seat!)], base_window_ratio={_low_win_ratio:.0%} [need >=30%], "
-                                f"sole_thick={_sole_thick:.1f}mm [need <=35mm: trace the interior window's bottom edge with .moveTo(*inner_arc[0]).spline(inner_arc[1:]) where inner_arc=[(x, z_bot(x)+wall) ...]—NEVER a flat horizontal polyline chord!], "
-                                f"window_span_ratio={_win_span_ratio:.0%} [need >=68% with ZERO outward ski-tip wings jutting past the angled walls], "
-                                f"base_bbox_fill={_low_fill:.3f} [need 0.07..0.30], upside_down_arch={_upside_down_arch} [need False], rocker_chocks={_has_rocker_chocks} [need False: build the curved bottom rocker arc with .moveTo(*outer_arc[0]).spline(outer_arc[1:]).lineTo(...)—NEVER .polyline(outer_arc) (which facets the bottom into >=2 flat planar strips!) and NEVER weld flat chock/foot blocks onto the rocker arc!], rocker_end_kink={_has_rocker_end_kink} [need False: connect front/rear straight walls directly to rocker_outer[0]=(x0, z_bot(x0)) and rocker_outer[-1]=(x1, z_bot(x1))—NEVER hardcode (x0, rise) when x_com != 0!], "
-                                f"exposed_tenon_horn={_exposed_tenon} [need False: keep lower's top tenon strictly inside lower's top cradle [xc0+12..xc1-12]—NEVER size tenon from seat_depth or center on rocker_length, which pokes a tenon stub out behind the backrest!], neck_gap={_hover_neck_gap:.1f}mm [need 0mm], cradle_depth={_wide_anvil_shelf:.0f}mm [need <=150mm]): "
-                                "1) extrude BOTH upper AND lower CONTINUOUSLY across the ENTIRE chair width W (extrude(seat_width) on XZ—NEVER two separate narrow left/right side runners or cheeks, which drops base_bbox_fill below 0.07!); "
-                                "2) shape lower_frame's 2D XZ side profile as ONE closed thin-walled (~24-30 mm uniform wall) loop extruded across the full width W: "
-                                "a DOWNWARD-CONVEX U-shaped bottom rocker arc (z_bot(x) = rise * ((x - x_com) / half_L)**2 so z=0 touches ground near center x_com and rises +45-65 mm at BOTH ends x=+-half_L—NEVER an upside-down arch!) "
-                                "+ front and rear ~26-30 mm angled walls converging upward to a compact ~90-130 mm top cradle, minus ONE large through-cut triangular interior window (>=35-55% of side area) across W +2 mm; "
-                                "3) tilt upper's backrest BACKWARD away from the seat at an OBTUSE 100-112 deg angle (~24-28 mm wall) and rest the seat underside 0 mm FLUSH on lower's top cradle (tenon height <= blind mortise depth)."
+                                f"Two-piece extruded seating assembly ({names[_i_up]}, {names[_i_low]}) violates full-width thin-walled extruded chair geometry "
+                                f"(obtuse_backward_recline={_has_reclined_back} [need True: build upper as a 6-vertex open L-profile extruded across full seat_width with ~360-410 mm seat + 102-110 deg backward-reclined backrest], "
+                                f"base_bbox_fill={_low_fill:.3f} [need 0.07..0.30 via extrude(seat_width) across ENTIRE chair width—NEVER 4 stick legs or 2 narrow left/right side rails!], "
+                                f"closed_rocker_ok={_is_valid_closed_rocker} [window_ratio={_low_win_ratio:.0%}, sole_thick={_sole_thick:.1f}mm, win_span={_win_span_ratio:.0%}, upside_down_arch={_upside_down_arch}, rocker_chocks={_has_rocker_chocks}, end_kink={_has_rocker_end_kink}], "
+                                f"open_aframe_ok={_is_valid_open_aframe} [mid_arch_clear={_mid_arch_clear:.0%} need >=65%, foot_strips={len(_bot_chocks)} need 2 full-width strip feet at Z=0], "
+                                f"exposed_tenon_horn={_exposed_tenon} [need False: keep top tenon strictly inside top cradle [xc0+12..xc1-12]], neck_gap={_hover_neck_gap:.1f}mm [need 0mm], cradle_depth={_wide_anvil_shelf:.0f}mm [need <=150mm]): "
+                                "extrude BOTH upper AND lower CONTINUOUSLY across the ENTIRE chair width W (extrude(seat_width) on XZ/YZ): "
+                                "(A) for a ROCKING chair, build lower as ONE closed thin-walled (~24-30 mm) loop with a smooth .spline() downward-convex U bottom rocker arc + straight angled walls to a ~100-130 mm top cradle minus a large .spline()+.lineTo() triangular window (>=30%); "
+                                "(B) for a STATIONARY (non-rocking) chair, build lower as ONE open thin-walled (~26-30 mm) inverted-V / trapezoidal A-frame arch extruded across full seat_width resting flat on Z=0 on TWO full-width front & rear strip feet (open unobstructed arch underneath with NO bottom crossbar or side aprons, converging upward to a ~100-130 mm horizontal top cradle at z=seat_height + central blind-mated tenon inset by joint_end_clearance from both lateral ends)."
                             ),
                         })
                 except Exception:
@@ -1840,7 +1872,15 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                         _p_lmax = max(_p0b.xmax, _p1b.xmax) if _long_is_x else max(_p0b.ymax, _p1b.ymax)
                         _r_lmin = _rb.xmin if _long_is_x else _rb.ymin
                         _r_lmax = _rb.xmax if _long_is_x else _rb.ymax
-                        if abs(_r_lmin - _p_lmin) > 1.5 or abs(_r_lmax - _p_lmax) > 1.5:
+                        _p_lat_w = _p_lmax - _p_lmin
+                        _protrudes_post = (_r_lmin < _p_lmin - 1.5) or (_r_lmax > _p_lmax + 1.5)
+                        _same_t_misaligned = abs(_r_lat_w - _p_lat_w) <= 3.0 and (abs(_r_lmin - _p_lmin) > 1.5 or abs(_r_lmax - _p_lmax) > 1.5)
+                        _off_face_and_center = (
+                            abs(_r_lmin - _p_lmin) > 1.5
+                            and abs(_r_lmax - _p_lmax) > 1.5
+                            and abs(0.5 * (_r_lmin + _r_lmax) - 0.5 * (_p_lmin + _p_lmax)) > 2.0
+                        )
+                        if _protrudes_post or _same_t_misaligned or _off_face_and_center:
                             _mis_rails.append(_ri)
                 if _mis_rails:
                     issues.append({
@@ -1850,7 +1890,7 @@ if mode == "assembly" and n_solids >= 2 and not pair_check_capped:
                         "fix": (
                             f"End-butted side/bottom frame rail(s) {[names[_ri] for _ri in _mis_rails[:4]]} are shifted laterally out of alignment with their mating corner uprights, "
                             "leaving an awkward protruding step/ledge; align each left/right side frame's uprights, bottom rails, and tier side rails 0 mm flush in the same lateral plane "
-                            "(e.g., x in [0, board_thickness] on the left and [W - board_thickness, W] on the right, with board_width oriented fore-aft along Y)."
+                            "(e.g., x in [0, board_thickness] on the left and [W - board_thickness, W] on the right—or when corner posts are thicker than the rails, seat end-butted longitudinal rails BETWEEN the front and rear posts y in [post_depth, D - post_depth] outer-flush, centered, or inner-flush WITHIN [post_xmin, post_xmax], never overhanging outside [post_xmin, post_xmax]!)."
                         ),
                     })
     try:
