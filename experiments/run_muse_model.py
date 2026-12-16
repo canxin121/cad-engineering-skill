@@ -164,18 +164,38 @@ def crop_ref_image(ref_path: Path) -> Image.Image | None:
     return comp
 
 
-def pick_best_attempt_dir(arm_dir: Path, rec: dict) -> Path:
+def candidate_attempt_dirs(arm_dir: Path, rec: dict) -> list[Path]:
+    ordered: list[Path] = []
+    seen: set[Path] = set()
+
+    def _add(d: Path) -> None:
+        if d not in seen and d.is_dir() and ((d / "solution.py").is_file() or any(d.glob("*.st*p"))):
+            seen.add(d)
+            ordered.append(d)
+
     win = rec.get("winning_attempt")
     if win is not None:
-        d = arm_dir / f"attempt_{win}"
-        if d.is_dir():
-            return d
-    used = int(rec.get("attempts_used") or 1)
+        _add(arm_dir / f"attempt_{win}")
+
+    atts = list(rec.get("attempts") or [])
+    for a in reversed(atts):
+        if (a.get("solid_count") or 0) > 0:
+            _add(arm_dir / f"attempt_{a['attempt']}")
+    for a in reversed(atts):
+        d = arm_dir / f"attempt_{a['attempt']}"
+        ec_file = d / "exit_code.txt"
+        if ec_file.is_file() and ec_file.read_text(encoding="utf-8").strip() == "0":
+            _add(d)
+    used = int(rec.get("attempts_used") or max(len(atts), 1))
     for k in range(used, 0, -1):
-        d = arm_dir / f"attempt_{k}"
-        if (d / "solution.py").is_file():
-            return d
-    return arm_dir / f"attempt_{used}"
+        _add(arm_dir / f"attempt_{k}")
+    if not ordered:
+        ordered.append(arm_dir / f"attempt_{used}")
+    return ordered
+
+
+def pick_best_attempt_dir(arm_dir: Path, rec: dict) -> Path:
+    return candidate_attempt_dirs(arm_dir, rec)[0]
 
 
 def agg_slice(recs: list[dict]) -> dict:
@@ -378,40 +398,40 @@ class MuseModelRunner:
             return out_card
 
         tdir = self.out_dir / tid
-        bl_att_dir = pick_best_attempt_dir(tdir / "baseline", bl_rec)
-        ws_att_dir = pick_best_attempt_dir(tdir / "with_skill", ws_rec)
-
         bl_png = tdir / "bl_vtk.png"
         ws_png = tdir / "ws_vtk.png"
 
-        def try_vtk(sol_p: Path, png_p: Path, color: str, rec: dict) -> str | None:
-            if self.reuse_vtk:
-                if png_p.is_file() and png_p.stat().st_size > 1000:
-                    return None
-                return "EXEC_TIMEOUT" if "EXEC_TIMEOUT" in (rec.get("fixes") or []) else "NO_RENDERABLE_SOLID"
-            if "EXEC_TIMEOUT" in (rec.get("fixes") or []):
-                return "EXEC_TIMEOUT"
-            if not sol_p.is_file():
-                return "NO_SOLUTION_FILE"
-            try:
-                subprocess.run(
-                    [CQ_PY, str(VTK_RENDERER), str(sol_p), str(png_p), color, "-50", "24"],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                    timeout=75,
-                )
-                return None if png_p.is_file() else "RENDER_EMPTY"
-            except subprocess.TimeoutExpired:
-                return "RENDER_TIMEOUT (>75s)"
-            except subprocess.CalledProcessError as e:
-                err_line = (e.stderr or "").strip().splitlines()
-                return f"EXEC_ERR: {err_line[-1][:46]}" if err_line else "EXEC_ERROR"
+        def try_vtk(arm_dir: Path, png_p: Path, color: str, rec: dict) -> str | None:
+            if self.reuse_vtk and png_p.is_file() and png_p.stat().st_size > 1000:
+                return None
+            cands = candidate_attempt_dirs(arm_dir, rec)
+            last_err = "NO_SOLUTION_FILE"
+            for cand_dir in cands:
+                sol_p = cand_dir / "solution.py"
+                if not sol_p.is_file():
+                    continue
+                try:
+                    subprocess.run(
+                        [CQ_PY, str(VTK_RENDERER), str(sol_p), str(png_p), color, "-50", "24"],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                        timeout=180,
+                    )
+                    if png_p.is_file() and png_p.stat().st_size > 1000:
+                        return None
+                    last_err = "RENDER_EMPTY"
+                except subprocess.TimeoutExpired:
+                    last_err = "RENDER_TIMEOUT (>180s)"
+                except subprocess.CalledProcessError as e:
+                    err_line = (e.stderr or "").strip().splitlines()
+                    last_err = f"EXEC_ERR: {err_line[-1][:46]}" if err_line else "EXEC_ERROR"
+            return last_err
 
         bl_color = "#5b7c99" if bl_rec["pass_preflight"] else "#94a3b8"
         ws_color = "#4a86c8" if ws_rec["pass_preflight"] else "#d97706"
-        bl_err = try_vtk(bl_att_dir / "solution.py", bl_png, bl_color, bl_rec)
-        ws_err = try_vtk(ws_att_dir / "solution.py", ws_png, ws_color, ws_rec)
+        bl_err = try_vtk(tdir / "baseline", bl_png, bl_color, bl_rec)
+        ws_err = try_vtk(tdir / "with_skill", ws_png, ws_color, ws_rec)
 
         w_px, h_px = 1800, 620
         canvas = Image.new("RGB", (w_px, h_px), "#ffffff")

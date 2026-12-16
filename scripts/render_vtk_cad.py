@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Studio-grade offscreen VTK Z-buffered CAD renderer with adaptive tessellation & auto-crop."""
+"""Studio-grade offscreen VTK Z-buffered CAD renderer with vectorized mesh build & auto-crop."""
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -11,27 +12,12 @@ from PIL import Image
 from vtkmodules.util import numpy_support
 
 
-def hex_to_rgb(h: str):
+def hex_to_rgb(h: str) -> tuple[float, float, float]:
     h = h.lstrip("#")
-    return tuple(int(h[i:i+2], 16) / 255.0 for i in (0, 2, 4))
+    return (int(h[0:2], 16) / 255.0, int(h[2:4], 16) / 255.0, int(h[4:6], 16) / 255.0)
 
 
-def extract_solids(sol_path: str):
-    ns = {"__name__": "__main__"}
-    code = Path(sol_path).read_text(encoding="utf-8")
-    _saved_argv = sys.argv[:]
-    try:
-        sys.argv = [str(sol_path)]
-        try:
-            exec(compile(code, sol_path, "exec"), ns)  # noqa: S102
-        except SystemExit as _se:
-            if _se.code not in (0, None) or "result" not in ns:
-                raise RuntimeError(f"SystemExit({_se.code})") from _se
-    finally:
-        sys.argv = _saved_argv
-    res = ns.get("result")
-    if res is None:
-        raise RuntimeError("No `result` variable exported")
+def _unwrap_solids(res) -> list:
     if isinstance(res, cq.Assembly):
         res = res.toCompound()
     if isinstance(res, cq.Workplane):
@@ -39,52 +25,106 @@ def extract_solids(sol_path: str):
         if not solids:
             v = res.val()
             solids = list(v.Solids()) if hasattr(v, "Solids") else [v]
-    elif hasattr(res, "Solids"):
+        return solids
+    if hasattr(res, "Solids"):
         solids = list(res.Solids())
-    elif isinstance(res, (list, tuple)):
-        solids = []
+        return solids if solids else [res]
+    if isinstance(res, (list, tuple)):
+        out = []
         for item in res:
-            if isinstance(item, cq.Assembly):
-                item = item.toCompound()
-            if hasattr(item, "val"):
-                item = item.val()
-            if hasattr(item, "Solids"):
-                solids.extend(item.Solids())
-            else:
-                solids.append(item)
-    else:
-        if hasattr(res, "val"):
-            res = res.val()
-        solids = list(res.Solids()) if hasattr(res, "Solids") else [res]
+            out.extend(_unwrap_solids(item))
+        return out
+    if hasattr(res, "val"):
+        v = res.val()
+        return list(v.Solids()) if hasattr(v, "Solids") else [v]
+    return [res]
+
+
+def extract_solids(sol_path: str) -> list:
+    abs_path = Path(sol_path).resolve()
+    code = abs_path.read_text(encoding="utf-8")
+    ns = {
+        "__name__": "__main__",
+        "__file__": str(abs_path),
+    }
+    saved_argv = sys.argv[:]
+    saved_cwd = os.getcwd()
+    exec_err = None
+    try:
+        sys.argv = [str(abs_path)]
+        os.chdir(abs_path.parent)
+        try:
+            exec(compile(code, str(abs_path), "exec"), ns)  # noqa: S102
+        except SystemExit as se:
+            if se.code not in (0, None) or "result" not in ns:
+                exec_err = RuntimeError(f"SystemExit({se.code})")
+        except Exception as exc:  # noqa: BLE001
+            exec_err = exc
+    finally:
+        sys.argv = saved_argv
+        os.chdir(saved_cwd)
+
+    res = ns.get("result")
+    if res is None:
+        # Fallback: check for another Workplane/Shape/Assembly variable or exported .step in attempt dir
+        for k, v in ns.items():
+            if not k.startswith("_") and isinstance(v, (cq.Workplane, cq.Assembly, cq.Shape)):
+                res = v
+        if res is None:
+            steps = sorted(abs_path.parent.glob("*.st*p"))
+            if steps:
+                res = cq.importers.importStep(str(steps[0]))
+    if res is None:
+        if exec_err is not None:
+            raise RuntimeError(f"{type(exec_err).__name__}: {exec_err}") from exec_err
+        raise RuntimeError("No `result` variable exported")
+
+    solids = [s for s in _unwrap_solids(res) if s is not None]
     if not solids:
         raise RuntimeError("0 solids extracted from `result`")
     return solids
 
 
-def solid_to_polydata(solid, tol=0.20):
+def solid_to_polydata(solid, tol: float = 0.20, ang_tol: float = 0.20) -> vtk.vtkPolyData:
     if hasattr(solid, "val"):
         solid = solid.val()
-    verts, tris = solid.tessellate(tol)
+    verts, tris = solid.tessellate(tol, ang_tol)
+    if not verts or not tris:
+        return vtk.vtkPolyData()
+
+    v_arr = np.array([[v.x, v.y, v.z] for v in verts], dtype=np.float32)
+    t_arr = np.asarray(tris, dtype=np.int64)
+    n_tris = len(t_arr)
+
     points = vtk.vtkPoints()
-    for v in verts:
-        points.InsertNextPoint(v.x, v.y, v.z)
+    points.SetData(numpy_support.numpy_to_vtk(v_arr, deep=True))
+
+    offsets = np.arange(0, 3 * n_tris + 1, 3, dtype=np.int64)
+    conn = t_arr.reshape(-1)
     cells = vtk.vtkCellArray()
-    for t in tris:
-        cells.InsertNextCell(3)
-        cells.InsertCellPoint(t[0])
-        cells.InsertCellPoint(t[1])
-        cells.InsertCellPoint(t[2])
+    cells.SetData(
+        numpy_support.numpy_to_vtkIdTypeArray(offsets, deep=True),
+        numpy_support.numpy_to_vtkIdTypeArray(conn, deep=True),
+    )
+
     pd = vtk.vtkPolyData()
     pd.SetPoints(points)
     pd.SetPolys(cells)
 
-    clean = vtk.vtkCleanPolyData()
-    clean.SetInputData(pd)
-    clean.SetTolerance(1e-5)
-    clean.Update()
+    if n_tris <= 180000:
+        clean = vtk.vtkCleanPolyData()
+        clean.SetInputData(pd)
+        clean.SetTolerance(1e-5)
+        clean.Update()
+        src_port = clean.GetOutputPort()
+    else:
+        src_port = None
 
     normals = vtk.vtkPolyDataNormals()
-    normals.SetInputConnection(clean.GetOutputPort())
+    if src_port is not None:
+        normals.SetInputConnection(src_port)
+    else:
+        normals.SetInputData(pd)
     normals.SetFeatureAngle(35.0)
     normals.SplittingOn()
     normals.ConsistencyOn()
@@ -93,12 +133,18 @@ def solid_to_polydata(solid, tol=0.20):
     return normals.GetOutput()
 
 
-def render_script(sol_path: str, out_png: str, color_hex: str = "#4a86c8",
-                  azim_deg: float = -50.0, elev_deg: float = 24.0,
-                  width: int = 840, height: int = 750):
+def render_script(
+    sol_path: str,
+    out_png: str,
+    color_hex: str = "#4a86c8",
+    azim_deg: float = -50.0,
+    elev_deg: float = 24.0,
+    width: int = 840,
+    height: int = 750,
+) -> None:
+    out_abs = str(Path(out_png).resolve())
     solids = extract_solids(sol_path)
 
-    # Overall bbox for adaptive tessellation tolerance
     b0 = solids[0].BoundingBox()
     gx0, gx1, gy0, gy1, gz0, gz1 = b0.xmin, b0.xmax, b0.ymin, b0.ymax, b0.zmin, b0.zmax
     for s in solids[1:]:
@@ -107,7 +153,8 @@ def render_script(sol_path: str, out_png: str, color_hex: str = "#4a86c8",
         gy0, gy1 = min(gy0, sb.ymin), max(gy1, sb.ymax)
         gz0, gz1 = min(gz0, sb.zmin), max(gz1, sb.zmax)
     gdiag = math.sqrt((gx1 - gx0) ** 2 + (gy1 - gy0) ** 2 + (gz1 - gz0) ** 2)
-    tol = min(0.25, max(0.02, gdiag / 380.0))
+    tol = min(0.35, max(0.04, gdiag / 320.0))
+    ang_tol = 0.22
 
     ren = vtk.vtkRenderer()
     ren.SetBackground(0.972, 0.980, 0.988)  # #f8fafc
@@ -118,7 +165,7 @@ def render_script(sol_path: str, out_png: str, color_hex: str = "#4a86c8",
     added = 0
 
     for s in solids:
-        pd = solid_to_polydata(s, tol=tol)
+        pd = solid_to_polydata(s, tol=tol, ang_tol=ang_tol)
         if pd.GetNumberOfCells() == 0:
             continue
         added += 1
@@ -188,7 +235,7 @@ def render_script(sol_path: str, out_png: str, color_hex: str = "#4a86c8",
     ren.ResetCamera()
     cam.Zoom(1.08)
 
-    rw = vtk.vtkRenderWindow()
+    rw = vtk.vtkEGLRenderWindow() if hasattr(vtk, "vtkEGLRenderWindow") else vtk.vtkRenderWindow()
     rw.SetOffScreenRendering(1)
     rw.SetSize(width, height)
     rw.SetMultiSamples(4)
@@ -207,7 +254,6 @@ def render_script(sol_path: str, out_png: str, color_hex: str = "#4a86c8",
     arr = np.flipud(arr)
     rw.Finalize()
 
-    # Tight auto-crop & uniform centering so every object fills the frame consistently
     bg_col = (248, 250, 252)
     mask = np.max(np.abs(arr.astype(np.int16) - np.array(bg_col, dtype=np.int16)), axis=2) > 6
     ys, xs = np.where(mask)
@@ -222,9 +268,9 @@ def render_script(sol_path: str, out_png: str, color_hex: str = "#4a86c8",
         crop_rs = crop.resize((nw, nh), Image.Resampling.LANCZOS)
         canvas = Image.new("RGB", (width, height), bg_col)
         canvas.paste(crop_rs, ((width - nw) // 2, (height - nh) // 2))
-        canvas.save(out_png)
+        canvas.save(out_abs)
     else:
-        im.save(out_png)
+        im.save(out_abs)
 
 
 if __name__ == "__main__":
