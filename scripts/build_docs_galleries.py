@@ -67,6 +67,24 @@ def discover_completed_models() -> list[str]:
     return ordered
 
 
+
+def load_official_bundle(model: str) -> tuple[dict | None, dict | None, dict[str, dict[str, dict]]]:
+    mdir = RESULTS_MUSE / model
+    s1_p = mdir / "official_sample1_summary.json"
+    p3_p = mdir / "official_summary.json"
+    r_p = mdir / "official_results.jsonl"
+    s1 = json.loads(s1_p.read_text(encoding="utf-8")) if s1_p.is_file() else None
+    p3 = json.loads(p3_p.read_text(encoding="utf-8")) if p3_p.is_file() else None
+    off_recs: dict[str, dict[str, dict]] = {}
+    if r_p.is_file():
+        for line in r_p.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            off_recs.setdefault(row["task_id"], {})[row["arm"]] = row
+    return s1, p3, off_recs
+
+
 def load_model_bundle(model: str) -> tuple[dict, dict[str, dict[str, dict]]]:
     mdir = RESULTS_MUSE / model
     summary = json.loads((mdir / "summary.json").read_text(encoding="utf-8"))
@@ -88,6 +106,9 @@ def verify_and_sync_model_docs(model: str, summary: dict, records: dict[str, dic
     dst_comp = dst_dir / "comparisons"
     dst_comp.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src_dir / "summary.json", dst_dir / "summary.json")
+    for off_f in ("official_summary.json", "official_sample1_summary.json"):
+        if (src_dir / off_f).is_file():
+            shutil.copy2(src_dir / off_f, dst_dir / off_f)
 
     for tid in sorted(records.keys()):
         png = src_comp / f"compare_{tid}.png"
@@ -137,9 +158,22 @@ def verify_and_sync_model_docs(model: str, summary: dict, records: dict[str, dic
         f"Both Pass `{p3['both_pass']}` | Base-Only Wins `{p3['base_only_pass']}` | Both Fail `{p3['both_fail']}`"),
         f"- **Interactive Offline HTML Gallery**: Open `docs/benchmarks/muse/{model}/index.html` or top-level `docs/index.html`.",
         "",
-        "| # | Task ID | Split | Mode | Parts | Baseline | With-Skill | Actual BBox (mm) |",
-        "| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| # | Task ID | Split | Mode | Parts | Baseline | With-Skill | Official Rubric | Actual BBox (mm) |",
+        "| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
+    off_s1, off_p3, off_recs = load_official_bundle(model)
+    if off_s1 and off_p3:
+        b1, w1 = off_s1["arms"]["baseline"], off_s1["arms"]["with_skill"]
+        b3, w3 = off_p3["arms"]["baseline"], off_p3["arms"]["with_skill"]
+        j_mdl = off_p3.get("judge_model") or "gpt-6-luna"
+        md_lines.insert(
+            6,
+            f"- **Official MUSE 3-Stage Rubric Score (Judge: `{j_mdl}`)**: "
+            f"Single-Sample (`sample_1`): Baseline `{b1['official_final_gated_pct']:.1f}%` → **With-Skill `{w1['official_final_gated_pct']:.1f}%`** "
+            f"(Stage 2 OCCT: `{b1['stage2_all_pass']}/106` → `{w1['stage2_all_pass']}/106`) | "
+            f"Best-of-3 (`Pass@3`): Baseline `{b3['official_final_gated_pct']:.1f}%` → **With-Skill `{w3['official_final_gated_pct']:.1f}%`** "
+            f"(Stage 2 OCCT: `{b3['stage2_all_pass']}/106` → `{w3['stage2_all_pass']}/106`)",
+        )
     ordered_tids = sorted(records.keys(), key=lambda t: (-int(records[t]["with_skill"]["expected_solids"]), t))
     for idx, tid in enumerate(ordered_tids, 1):
         bl = records[tid]["baseline"]
@@ -148,9 +182,15 @@ def verify_and_sync_model_docs(model: str, summary: dict, records: dict[str, dic
         ws_s = f"**PASS (att {ws['winning_attempt']})**" if ws["pass_preflight"] else f"FAIL ({','.join((ws.get('fixes') or ['ERR'])[:1])})"
         bb = ws.get("bbox_mm") or [0, 0, 0]
         bb_s = f"`{bb[0]:.1f} × {bb[1]:.1f} × {bb[2]:.1f}`"
+        if tid in off_recs:
+            rb = round(off_recs[tid]["baseline"]["stage3"]["official_gated_score"] * 6)
+            rw = round(off_recs[tid]["with_skill"]["stage3"]["official_gated_score"] * 6)
+            rub_s = f"`{rb}/6` → **`{rw}/6`**"
+        else:
+            rub_s = "—"
         md_lines.append(
             f"| {idx} | `{tid}` | `{ws['split']}` | `{ws['mode']}` | "
-            f"{ws.get('solid_count', '?')}/{ws['expected_solids']} | {bl_s} | {ws_s} | {bb_s} |"
+            f"{ws.get('solid_count', '?')}/{ws['expected_solids']} | {bl_s} | {ws_s} | {rub_s} | {bb_s} |"
         )
     md_lines.append("")
     for idx, tid in enumerate(ordered_tids, 1):
@@ -181,6 +221,41 @@ def write_multi_model_hub(
         records_by_model[first_m].keys(),
         key=lambda t: (-int(records_by_model[first_m][t]["with_skill"]["expected_solids"]), t),
     )
+
+    off_bundles = {m: load_official_bundle(m) for m in models}
+    off_rows_html = []
+    for m in models:
+        off_s1, off_p3, _ = off_bundles[m]
+        if off_s1 and off_p3:
+            for mode_lbl, ob in (("Single-Sample (sample_1)", off_s1), ("Best-of-3 (Pass@3)", off_p3)):
+                ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
+                dg = aw["official_final_gated_pct"] - ab["official_final_gated_pct"]
+                sgn = "+" if dg >= 0 else ""
+                off_rows_html.append(
+                    f"<tr>"
+                    f"<td><strong><code>{html.escape(m)}</code></strong> · {mode_lbl}</td>"
+                    f"<td>{ab['stage1_sandbox_ok']}/106 → <strong>{aw['stage1_sandbox_ok']}/106</strong></td>"
+                    f"<td>{ab['stage2_all_pass']}/106 ({ab['stage2_all_pass_pct']:.1f}%) → "
+                    f"<strong>{aw['stage2_all_pass']}/106 ({aw['stage2_all_pass_pct']:.1f}%)</strong></td>"
+                    f"<td>{ab['official_final_gated_pct']:.1f}%</td>"
+                    f"<td class='green'><strong>{aw['official_final_gated_pct']:.1f}% ({sgn}{dg:.1f} pp)</strong></td>"
+                    f"<td><code>{html.escape(str(ob.get('judge_model') or 'gpt-6-luna'))}</code></td>"
+                    f"</tr>"
+                )
+    off_table_html = ""
+    if off_rows_html:
+        off_table_html = (
+            '<table class="lb"><thead><tr>'
+            "<th>Model · Protocol</th>"
+            "<th>Stage 1 Sandbox (Base → Skill)</th>"
+            "<th>Stage 2 OCCT Valid &amp; No-Overlap (Base → Skill)</th>"
+            "<th>Stage 3 Baseline Official Rubric</th>"
+            "<th>Stage 3 With-Skill Official Rubric</th>"
+            "<th>VLM Rubric Judge</th>"
+            "</tr></thead><tbody>"
+            + "".join(off_rows_html)
+            + "</tbody></table>"
+        )
 
     rows_html = []
     for m in models:
@@ -252,7 +327,15 @@ def write_multi_model_hub(
             disp = "" if m == first_m else ' style="display:none;"'
             per_m_blocks.append(
                 f'<div class="mview" data-model="{html.escape(m)}"{disp}>'
-                f'<div class="mhdr"><span class="mpill">{html.escape(m)}</span> {b_badge} {w_badge}</div>'
+                f'<div class="mhdr"><span class="mpill">{html.escape(m)}</span> {b_badge} {w_badge} '
+                + (
+                    f'<span class="badge" style="background:#eef2ff;color:#3730a3;">Official Rubric: '
+                    f'Base {round(off_bundles[m][2][tid]["baseline"]["stage3"]["official_gated_score"]*6)}/6 → '
+                    f'Skill {round(off_bundles[m][2][tid]["with_skill"]["stage3"]["official_gated_score"]*6)}/6</span>'
+                    if tid in off_bundles[m][2]
+                    else ""
+                )
+                + "</div>"
                 f'<a href="{img_rel}" target="_blank"><img loading="lazy" src="{img_rel}" alt="{html.escape(tid)} - {html.escape(m)}" /></a>'
                 f"</div>"
             )
@@ -329,6 +412,7 @@ def write_multi_model_hub(
       {"".join(rows_html)}
     </tbody>
   </table>
+  {off_table_html}
   <div class="controls">
     {"".join(model_btns)}
     <div class="sep"></div>
@@ -419,6 +503,56 @@ def build_slice_table_md(model: str, summary: dict) -> str:
     return "\n".join(lines)
 
 
+
+def build_official_muse_md(models: list[str]) -> str:
+    cats = [
+        "Assembly Readiness",
+        "Joint Design",
+        "Tolerance",
+        "Functional Adaptation",
+        "Usage Stability",
+        "Manufacturability",
+    ]
+    rows_top = [
+        "| Model | Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid & No-Overlap (Base → Skill) | Official Final Gated Rubric Score (Base → Skill) | VLM Judge |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: |",
+    ]
+    rows_cat = [
+        "| Model (Protocol) | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    found_any = False
+    for m in models:
+        off_s1, off_p3, _ = load_official_bundle(m)
+        if not (off_s1 and off_p3):
+            continue
+        found_any = True
+        for lbl, ob in (("Single-Sample (`sample_1`)", off_s1), ("Best-of-3 (`Pass@3`)", off_p3)):
+            ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
+            dg = aw["official_final_gated_pct"] - ab["official_final_gated_pct"]
+            sgn = "+" if dg >= 0 else ""
+            j_m = ob.get("judge_model") or "gpt-6-luna"
+            rows_top.append(
+                f"| **`{m}`** | {lbl} | `{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106` | "
+                f"`{ab['stage2_all_pass']}/106` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/106` ({aw['stage2_all_pass_pct']:.1f}%)** | "
+                f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%` ({sgn}{dg:.1f} pp)** | `{j_m}` |"
+            )
+            cb, cw = ab["category_gated_pct"], aw["category_gated_pct"]
+            cat_cells = [f"`{cb[c]:.1f}%` → **`{cw[c]:.1f}%`**" for c in cats]
+            rows_cat.append(f"| **`{m}`** ({lbl}) | " + " | ".join(cat_cells) + " |")
+    if not found_any:
+        return ""
+    return (
+        "### Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation\n\n"
+        "Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** "
+        "(Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → "
+        "Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings via `codex` `gpt-6-luna`, max 10 workers):\n\n"
+        + "\n".join(rows_top)
+        + "\n\n"
+        + "\n".join(rows_cat)
+    )
+
+
 def update_readme(
     models: list[str],
     summaries: dict[str, dict],
@@ -449,6 +583,7 @@ def update_readme(
         )
 
     per_model_tables = "\n\n".join(build_slice_table_md(m, summaries[m]) for m in models)
+    official_muse_md = build_official_muse_md(models)
 
     show_recs = records_by_model[primary]
     show_pass_cnt = sum(1 for tid, _, _ in SHOWCASE_17 if show_recs[tid]["with_skill"]["pass_preflight"])
@@ -505,6 +640,8 @@ Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effo
 
 {per_model_tables}
 
+{official_muse_md}
+
 ---
 
 ## Unified Visual Showcase: Official Reference vs. Baseline vs. With-Skill (`{primary}`, {show_pass_cnt} / 17 PASS)
@@ -542,6 +679,9 @@ python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render
 # Run full 106-task MUSE benchmark (baseline + with_skill) for any model -> results/muse/<model>/
 /tmp/cq-venv/bin/python experiments/run_muse_model.py --model gpt-6.2-sol --workers 10
 
+# Run official 3-stage MUSE evaluation (Stage 1+2 OCCT + 4-view drawings + Stage 3 VLM Rubric Judge)
+/tmp/cq-venv/bin/python experiments/run_muse_official_eval.py --models gpt-6.2-sol gpt-6-luna --judge-model gpt-6-luna --workers 10
+
 # Synchronize docs/benchmarks/muse/<model>/, docs/index.html, and README.md
 /tmp/cq-venv/bin/python scripts/build_docs_galleries.py
 
@@ -572,10 +712,12 @@ cad-engineering-skill/
 │   └── gpt-6-luna/                        # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
 ├── experiments/
 │   ├── run_muse_model.py                  # Multi-model 106-task runner & VTK comparison card builder
+│   ├── run_muse_official_eval.py          # Official 3-stage MUSE evaluator & 6-category VLM rubric judge
 │   ├── evaluate.py                        # Cohort evaluation entry point
 │   └── score.py                           # Multi-benchmark scoring dispatcher
 ├── scripts/
 │   ├── render_vtk_cad.py                  # Offscreen VTK Z-Buffer B-rep CAD renderer
+│   ├── render_4view_drawing.py            # ISO 4-view Z-up HLR engineering drawing renderer
 │   ├── build_docs_galleries.py            # Multi-model docs/ & README synchronizer
 │   └── sync_benchmarks.py                 # Benchmark vendor sync utility
 ├── cadprobe/                              # Benchmark registry, paths & task loaders

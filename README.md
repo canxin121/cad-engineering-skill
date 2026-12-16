@@ -58,6 +58,24 @@ Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effo
 - **Paired Win/Loss (`gpt-6-luna`, 106 tasks)**: Both Pass `65` | **Skill-Only Win `41`** | Base-Only Win `0` | Both Fail `0`.
 - **Visual Galleries (`gpt-6-luna`)**: [Interactive HTML Gallery](docs/benchmarks/muse/gpt-6-luna/index.html) · [Full 106-Task Markdown Index](docs/benchmarks/muse/gpt-6-luna/GALLERY.md)
 
+### Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation
+
+Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** (Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings via `codex` `gpt-6-luna`, max 10 workers):
+
+| Model | Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid & No-Overlap (Base → Skill) | Official Final Gated Rubric Score (Base → Skill) | VLM Judge |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`gpt-6.2-sol`** | Single-Sample (`sample_1`) | `101/106 → 105/106` | `101/106` (95.3%) → **`105/106` (99.1%)** | `74.5%` → **`75.2%` (+0.7 pp)** | `gpt-6-luna` |
+| **`gpt-6.2-sol`** | Best-of-3 (`Pass@3`) | `106/106 → 106/106` | `106/106` (100.0%) → **`106/106` (100.0%)** | `78.6%` → **`75.3%` (-3.3 pp)** | `gpt-6-luna` |
+| **`gpt-6-luna`** | Single-Sample (`sample_1`) | `103/106 → 106/106` | `77/106` (72.6%) → **`98/106` (92.5%)** | `53.9%` → **`65.7%` (+11.8 pp)** | `gpt-6-luna` |
+| **`gpt-6-luna`** | Best-of-3 (`Pass@3`) | `105/106 → 106/106` | `90/106` (84.9%) → **`106/106` (100.0%)** | `63.4%` → **`71.4%` (+8.0 pp)** | `gpt-6-luna` |
+
+| Model (Protocol) | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`gpt-6.2-sol`** (Single-Sample (`sample_1`)) | `81.1%` → **`78.3%`** | `58.5%` → **`56.6%`** | `65.1%` → **`68.9%`** | `82.1%` → **`86.8%`** | `82.1%` → **`80.2%`** | `78.3%` → **`80.2%`** |
+| **`gpt-6.2-sol`** (Best-of-3 (`Pass@3`)) | `84.0%` → **`77.4%`** | `63.2%` → **`55.7%`** | `67.9%` → **`68.9%`** | `86.8%` → **`87.7%`** | `84.0%` → **`81.1%`** | `85.8%` → **`81.1%`** |
+| **`gpt-6-luna`** (Single-Sample (`sample_1`)) | `62.3%` → **`75.5%`** | `41.5%` → **`47.2%`** | `46.2%` → **`51.9%`** | `59.4%` → **`77.4%`** | `61.3%` → **`71.7%`** | `52.8%` → **`70.8%`** |
+| **`gpt-6-luna`** (Best-of-3 (`Pass@3`)) | `71.7%` → **`79.2%`** | `50.0%` → **`47.2%`** | `51.9%` → **`59.4%`** | `67.9%` → **`84.0%`** | `69.8%` → **`80.2%`** | `68.9%` → **`78.3%`** |
+
 ---
 
 ## Unified Visual Showcase: Official Reference vs. Baseline vs. With-Skill (`gpt-6.2-sol`, 17 / 17 PASS)
@@ -179,6 +197,9 @@ python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render
 # Run full 106-task MUSE benchmark (baseline + with_skill) for any model -> results/muse/<model>/
 /tmp/cq-venv/bin/python experiments/run_muse_model.py --model gpt-6.2-sol --workers 10
 
+# Run official 3-stage MUSE evaluation (Stage 1+2 OCCT + 4-view drawings + Stage 3 VLM Rubric Judge)
+/tmp/cq-venv/bin/python experiments/run_muse_official_eval.py --models gpt-6.2-sol gpt-6-luna --judge-model gpt-6-luna --workers 10
+
 # Synchronize docs/benchmarks/muse/<model>/, docs/index.html, and README.md
 /tmp/cq-venv/bin/python scripts/build_docs_galleries.py
 
@@ -209,10 +230,12 @@ cad-engineering-skill/
 │   └── gpt-6-luna/                        # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
 ├── experiments/
 │   ├── run_muse_model.py                  # Multi-model 106-task runner & VTK comparison card builder
+│   ├── run_muse_official_eval.py          # Official 3-stage MUSE evaluator & 6-category VLM rubric judge
 │   ├── evaluate.py                        # Cohort evaluation entry point
 │   └── score.py                           # Multi-benchmark scoring dispatcher
 ├── scripts/
 │   ├── render_vtk_cad.py                  # Offscreen VTK Z-Buffer B-rep CAD renderer
+│   ├── render_4view_drawing.py            # ISO 4-view Z-up HLR engineering drawing renderer
 │   ├── build_docs_galleries.py            # Multi-model docs/ & README synchronizer
 │   └── sync_benchmarks.py                 # Benchmark vendor sync utility
 ├── cadprobe/                              # Benchmark registry, paths & task loaders
