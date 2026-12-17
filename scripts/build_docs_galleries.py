@@ -23,7 +23,7 @@ DOCS = REPO / "docs"
 DOCS_MUSE = DOCS / "benchmarks" / "muse"
 README = REPO / "README.md"
 
-MODEL_ORDER = ["gpt-6.2-sol", "gpt-6-luna"]
+MODEL_ORDER = ["gpt-6.2-sol", "gpt-6-luna", "deepseek-v4.1-flash-1214"]
 
 SHOWCASE_17 = [
     ("chair_3_double_back", "Double-Back Dining Chair", "28 parts"),
@@ -546,7 +546,7 @@ def build_official_muse_md(models: list[str]) -> str:
         "### Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation\n\n"
         "Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** "
         "(Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → "
-        "Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings via `codex` `gpt-6-luna`, max 10 workers):\n\n"
+        "Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings, max 10 concurrent workers):\n\n"
         + "\n".join(rows_top)
         + "\n\n"
         + "\n".join(rows_cat)
@@ -632,7 +632,7 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
 
 ## Benchmark Results (MUSE 106 Tasks)
 
-Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effort), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`fresh_pass@3_no_resume`, clean working directory per attempt, no session resume, stopping on first pass):
+Full runs across **all 106 MUSE CadQuery tasks** (`codex` / `claude`, `high` reasoning effort, max 10 concurrent workers), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`fresh_pass@3_no_resume`, clean working directory per attempt, no session resume, stopping on first pass):
 
 - **Unified Multi-Model Interactive Hub**: [`docs/index.html`](docs/index.html) — switch between models or view **side-by-side 106-task comparisons** offline in any browser.
 

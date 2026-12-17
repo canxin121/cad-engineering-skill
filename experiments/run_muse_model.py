@@ -31,11 +31,17 @@ CAD_KIT = REPO / "skills" / "cad-engineering" / "scripts" / "cad_kit.py"
 VTK_RENDERER = REPO / "scripts" / "render_vtk_cad.py"
 CQ_PY = "/tmp/cq-venv/bin/python"
 CODEX_BIN = "/usr/local/bin/codex"
+CLAUDE_BIN = shutil.which("claude") or "/home/canxin/.local/bin/claude"
 
 
 def parse_tokens(events_path: Path) -> dict:
-    in_tok = cached_tok = out_tok = reason_tok = turns = cmd_count = 0
+    in_tok = cached_tok = uncached_override = out_tok = reason_tok = turns = cmd_count = 0
+    fallback_in_tok = fallback_out_chars = 0
+    has_uncached_override = False
+    has_result_event = False
     completed = False
+    seen_bash_ids: set[str] = set()
+    seen_msg_ids: set[str] = set()
     if not events_path.is_file():
         return {
             "input_tokens": 0,
@@ -68,10 +74,52 @@ def parse_tokens(events_path: Path) -> dict:
             item = ev.get("item") or {}
             if item.get("type") == "command_execution":
                 cmd_count += 1
+        elif et == "assistant":
+            msg = ev.get("message") or {}
+            mid = str(msg.get("id") or "")
+            if mid and mid not in seen_msg_ids:
+                seen_msg_ids.add(mid)
+                mu = msg.get("usage") or {}
+                fallback_in_tok += (
+                    int(mu.get("input_tokens", 0) or 0)
+                    + int(mu.get("cache_creation_input_tokens", 0) or 0)
+                    + int(mu.get("cache_read_input_tokens", 0) or 0)
+                )
+            for blk in msg.get("content") or []:
+                if not isinstance(blk, dict):
+                    continue
+                btype = blk.get("type")
+                if btype == "tool_use" and blk.get("name") == "Bash":
+                    tid = str(blk.get("id") or f"idx_{cmd_count}")
+                    if tid not in seen_bash_ids:
+                        seen_bash_ids.add(tid)
+                        cmd_count += 1
+                if btype in ("thinking", "text", "tool_use"):
+                    fallback_out_chars += len(
+                        str(blk.get("thinking") or blk.get("text") or json.dumps(blk.get("input") or ""))
+                    )
+        elif et == "result":
+            has_result_event = True
+            completed = not bool(ev.get("is_error", False))
+            turns = int(ev.get("num_turns", 0) or turns)
+            u = ev.get("usage") or {}
+            uncached = int(u.get("input_tokens", 0) or 0) + int(u.get("cache_creation_input_tokens", 0) or 0)
+            cached = int(u.get("cache_read_input_tokens", 0) or 0)
+            in_tok = uncached + cached
+            cached_tok = cached
+            uncached_override = uncached
+            has_uncached_override = True
+            out_tok = int(u.get("output_tokens", 0) or 0)
+            details = u.get("output_tokens_details") or {}
+            reason_tok = int(details.get("thinking_tokens", 0) or 0)
+    if not has_result_event and seen_msg_ids:
+        in_tok = fallback_in_tok
+        turns = len(seen_msg_ids)
+        out_tok = max(out_tok, fallback_out_chars // 4)
     return {
         "input_tokens": in_tok,
         "cached_input_tokens": cached_tok,
-        "uncached_input_tokens": max(0, in_tok - cached_tok),
+        "uncached_input_tokens": uncached_override if has_uncached_override else max(0, in_tok - cached_tok),
         "output_tokens": out_tok,
         "reasoning_output_tokens": reason_tok,
         "turns": turns,
@@ -234,8 +282,14 @@ class MuseModelRunner:
         reasoning_effort: str = "high",
         reuse_vtk: bool = False,
         force_render: bool = False,
+        runner: str = "codex",
+        api_model: str | None = None,
+        is_subset: bool = False,
     ) -> None:
         self.model = model
+        self.runner = runner
+        self.api_model = api_model or model
+        self.is_subset = is_subset
         self.out_dir = out_dir
         self.comp_dir = out_dir / "comparisons"
         self.workers = workers
@@ -259,20 +313,41 @@ class MuseModelRunner:
 
         events_path = attempt_dir / "events.jsonl"
         stderr_path = attempt_dir / "stderr.log"
-        cmd = [
-            CODEX_BIN,
-            "exec",
-            "-m",
-            self.model,
-            "-c",
-            f'model_reasoning_effort="{self.reasoning_effort}"',
-            "--dangerously-bypass-approvals-and-sandbox",
-            "--skip-git-repo-check",
-            "--json",
-            "-C",
-            str(attempt_dir),
-            "-",
-        ]
+        run_cwd: str | None = None
+        if self.runner == "claude":
+            cmd = [
+                CLAUDE_BIN,
+                "-p",
+                "--no-session-persistence",
+                "--dangerously-skip-permissions",
+                "--disable-slash-commands",
+                "--no-chrome",
+                "--disallowedTools",
+                "Agent",
+                "--model",
+                self.api_model,
+                "--effort",
+                self.reasoning_effort,
+                "--output-format",
+                "stream-json",
+                "--verbose",
+            ]
+            run_cwd = str(attempt_dir)
+        else:
+            cmd = [
+                CODEX_BIN,
+                "exec",
+                "-m",
+                self.api_model,
+                "-c",
+                f'model_reasoning_effort="{self.reasoning_effort}"',
+                "--dangerously-bypass-approvals-and-sandbox",
+                "--skip-git-repo-check",
+                "--json",
+                "-C",
+                str(attempt_dir),
+                "-",
+            ]
 
         with self.codex_sem:
             t0 = time.monotonic()
@@ -281,6 +356,7 @@ class MuseModelRunner:
                 with open(events_path, "w", encoding="utf-8") as fout, open(stderr_path, "w", encoding="utf-8") as ferr:
                     proc = subprocess.run(
                         cmd,
+                        cwd=run_cwd,
                         input=prompt_text,
                         stdout=fout,
                         stderr=ferr,
@@ -292,6 +368,14 @@ class MuseModelRunner:
             except subprocess.TimeoutExpired:
                 rc = 124
             wall_s = round(time.monotonic() - t0, 2)
+
+        if self.runner == "claude" and events_path.is_file():
+            kept = [
+                ln
+                for ln in events_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                if '"subtype":"thinking_tokens"' not in ln
+            ]
+            events_path.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
 
         (attempt_dir / "exit_code.txt").write_text(f"{rc}\n", encoding="utf-8")
         if rc == 124 and not (attempt_dir / "solution.py").is_file():
@@ -326,6 +410,8 @@ class MuseModelRunner:
         return {
             "benchmark": "muse",
             "model": self.model,
+            "runner": self.runner,
+            "api_model": self.api_model,
             "task_id": meta["task_id"],
             "split": meta["split"],
             "mode": meta["mode"],
@@ -537,6 +623,8 @@ class MuseModelRunner:
         summary = {
             "benchmark": "muse",
             "model": self.model,
+            "runner": self.runner,
+            "api_model": self.api_model,
             "protocol": f"fresh_pass@{self.max_attempts}_no_resume",
             "max_attempts": self.max_attempts,
             "completed_tasks": len(done_map),
@@ -773,20 +861,24 @@ function applyFilters() {{
         missing_pngs = [m["task_id"] for m in tasks if not (self.comp_dir / f"compare_{m['task_id']}.png").is_file()]
         assert not missing_pngs, f"Missing comparison PNGs: {missing_pngs}"
 
-        (self.out_dir / "ALL_DONE").write_text("done\n", encoding="utf-8")
-        print(f"=== ALL_106_MUSE_DONE [{self.model}] ===", flush=True)
+        if not self.is_subset:
+            (self.out_dir / "ALL_DONE").write_text("done\n", encoding="utf-8")
+        print(f"=== ALL_{len(tasks)}_MUSE_DONE [{self.model} via {self.runner}] ===", flush=True)
         print(json.dumps(final_summary["slices"]["all"], indent=2), flush=True)
         print(json.dumps(final_summary["paired"]["pass_at_3"], indent=2), flush=True)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Run full 106-task MUSE CadQuery benchmark for a given model.")
-    ap.add_argument("--model", required=True, help="Model ID for `codex exec -m` (e.g. gpt-6.2-sol, gpt-6-luna)")
-    ap.add_argument("--workers", type=int, default=10, help="Max concurrent codex processes (default: 10)")
+    ap.add_argument("--model", required=True, help="Model slug for results/muse/<model> (e.g. deepseek-v4.1-flash-1214)")
+    ap.add_argument("--runner", choices=["codex", "claude"], default="codex", help="Agent CLI runner (codex or claude)")
+    ap.add_argument("--api-model", default=None, help="Underlying API model ID if different from --model slug")
+    ap.add_argument("--workers", type=int, default=10, help="Max concurrent agent processes (default: 10)")
     ap.add_argument("--max-attempts", type=int, default=3, help="Max fresh attempts per arm (default: 3)")
     ap.add_argument("--timeout", type=int, default=540, help="Per-attempt timeout in seconds (default: 540)")
-    ap.add_argument("--reasoning-effort", default="high", help="Codex model_reasoning_effort (default: high)")
+    ap.add_argument("--reasoning-effort", default="high", help="Reasoning effort level (default: high)")
     ap.add_argument("--out-dir", type=Path, default=None, help="Override output dir (default: results/muse/<model>)")
+    ap.add_argument("--tasks", nargs="+", default=None, help="Optional subset of task_ids for smoke tests")
     ap.add_argument("--fresh", action="store_true", help="Wipe existing model output dir before starting")
     ap.add_argument(
         "--refresh-cards-only",
@@ -799,18 +891,27 @@ def main() -> None:
     if args.fresh and out_dir.exists():
         shutil.rmtree(out_dir)
 
-    tasks = json.loads(TASKS_META_PATH.read_text(encoding="utf-8"))
-    assert len(tasks) == 106, f"Expected 106 tasks, got {len(tasks)}"
+    all_tasks = json.loads(TASKS_META_PATH.read_text(encoding="utf-8"))
+    assert len(all_tasks) == 106, f"Expected 106 tasks, got {len(all_tasks)}"
+    if args.tasks:
+        wanted = set(args.tasks)
+        tasks = [m for m in all_tasks if m["task_id"] in wanted]
+        assert tasks, f"No matching tasks for {args.tasks}"
+    else:
+        tasks = all_tasks
 
     runner = MuseModelRunner(
         model=args.model,
         out_dir=out_dir,
-        workers=args.workers,
+        workers=min(args.workers, 10),
         max_attempts=args.max_attempts,
         timeout_s=args.timeout,
         reasoning_effort=args.reasoning_effort,
         reuse_vtk=args.refresh_cards_only,
         force_render=args.refresh_cards_only,
+        runner=args.runner,
+        api_model=args.api_model,
+        is_subset=bool(args.tasks),
     )
     runner.run_all(tasks)
 

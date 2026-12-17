@@ -17,13 +17,13 @@ A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-enginee
   - Pairwise solid interpenetration (`<= 1%` threshold) and `DISCONNECTED_ASSEMBLY` per-part gap/`dxyz` localization.
   - Physics-based coaxial mating-hole & pin verification (`MISALIGNED_MATING_HOLES`), anti-tipping stability (`COM_OUTSIDE_FOOTPRINT`), material-efficiency & ergonomic checks, STEP round-trip re-import validation, and `45s` fail-fast execution guard.
   - **Pass-Minimal JSON** (`~376 B` on clean pass) to minimize context tokens, with 4-way parallel SVG→PNG rendering and lightweight `overview.png` (`~9 KB`) on demand.
-- **Benchmark-Agnostic & Multi-Model Verified**: Strictly free of benchmark-specific leakage (`35/35` unit tests passing), achieving **106/106 (100.0%)** on `gpt-6.2-sol` (vs. `85/106` baseline) and **106/106 (100.0%)** on `gpt-6-luna` (vs. `65/106` baseline) under unified physics & ergonomic preflight.
+- **Benchmark-Agnostic & Multi-Model Verified**: Strictly free of benchmark-specific leakage (`35/35` unit tests passing), achieving **106/106 (100.0%)** on `gpt-6.2-sol` (vs. `85/106` baseline) and **106/106 (100.0%)** on `gpt-6-luna` (vs. `65/106` baseline) and **104/106 (98.1%)** on `deepseek-v4.1-flash-1214` (vs. `93/106` baseline) under unified physics & ergonomic preflight.
 
 ---
 
 ## Benchmark Results (MUSE 106 Tasks)
 
-Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effort), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`fresh_pass@3_no_resume`, clean working directory per attempt, no session resume, stopping on first pass):
+Full runs across **all 106 MUSE CadQuery tasks** (`codex` / `claude`, `high` reasoning effort, max 10 concurrent workers), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`fresh_pass@3_no_resume`, clean working directory per attempt, no session resume, stopping on first pass):
 
 - **Unified Multi-Model Interactive Hub**: [`docs/index.html`](docs/index.html) — switch between models or view **side-by-side 106-task comparisons** offline in any browser.
 
@@ -31,6 +31,7 @@ Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effo
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`gpt-6.2-sol`** | `85 / 106` (80.2%, p@1 `80`) | **`106 / 106` (100.0%, +19.8 pp, p@1 `102`)** | `+21 / -0` | `1.47 → 1.04` | `336.7s → 272.1s` | `1252.2k → 1152.4k` | [HTML](docs/benchmarks/muse/gpt-6.2-sol/index.html) · [MD](docs/benchmarks/muse/gpt-6.2-sol/GALLERY.md) |
 | **`gpt-6-luna`** | `65 / 106` (61.3%, p@1 `44`) | **`106 / 106` (100.0%, +38.7 pp, p@1 `88`)** | `+41 / -0` | `2.06 → 1.19` | `307.8s → 242.4s` | `1193.7k → 883.9k` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
+| **`deepseek-v4.1-flash-1214`** | `93 / 106` (87.7%, p@1 `56`) | **`104 / 106` (98.1%, +10.4 pp, p@1 `94`)** | `+11 / -0` | `1.74 → 1.15` | `657.3s → 370.3s` | `1193.9k → 332.0k` | [HTML](docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html) · [MD](docs/benchmarks/muse/deepseek-v4.1-flash-1214/GALLERY.md) |
 
 ### `gpt-6.2-sol` — 5-Slice Breakdown (`results/muse/gpt-6.2-sol/`)
 
@@ -58,9 +59,22 @@ Full runs across **all 106 MUSE CadQuery tasks** (`codex`, `high` reasoning effo
 - **Paired Win/Loss (`gpt-6-luna`, 106 tasks)**: Both Pass `65` | **Skill-Only Win `41`** | Base-Only Win `0` | Both Fail `0`.
 - **Visual Galleries (`gpt-6-luna`)**: [Interactive HTML Gallery](docs/benchmarks/muse/gpt-6-luna/index.html) · [Full 106-Task Markdown Index](docs/benchmarks/muse/gpt-6-luna/GALLERY.md)
 
+### `deepseek-v4.1-flash-1214` — 5-Slice Breakdown (`results/muse/deepseek-v4.1-flash-1214/`)
+
+| Slice | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Avg Attempts (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **All Tasks (106)** | `93 / 106` (87.7%, p@1 `56`) | **`104 / 106` (98.1%, +10.4 pp, p@1 `94`)** | `1.74 → 1.15` | `657.3s → 370.3s` (**-43.7%**) | `1193.9k → 332.0k` (**-72.2%**) | `32,846 → 21,617` (**-34.2%**) | `28.67 → 6.77` (**-76.4%**) |
+| **Assemblies (69)** | `62 / 69` (89.9%, p@1 `33`) | **`68 / 69` (98.6%, +8.7 pp, p@1 `62`)** | `1.78 → 1.13` | `681.9s → 367.5s` (**-46.1%**) | `1302.9k → 280.3k` (**-78.5%**) | `34,625 → 22,815` (**-34.1%**) | `31.25 → 5.88` (**-81.2%**) |
+| **Single Parts (37)** | `31 / 37` (83.8%, p@1 `23`) | **`36 / 37` (97.3%, +13.5 pp, p@1 `32`)** | `1.65 → 1.19` | `611.3s → 375.6s` (**-38.6%**) | `990.6k → 428.5k` (**-56.7%**) | `29,528 → 19,382` (**-34.4%**) | `23.86 → 8.43` (**-64.7%**) |
+| **Hard Assemblies ≥10p (21)** | `16 / 21` (76.2%, p@1 `12`) | **`20 / 21` (95.2%, +19.0 pp, p@1 `16`)** | `1.67 → 1.33` | `672.1s → 554.1s` (**-17.6%**) | `1180.0k → 337.4k` (**-71.4%**) | `34,416 → 32,011` (**-7.0%**) | `28.19 → 6.67` (**-76.3%**) |
+| **Holdout Split (96)** | `84 / 96` (87.5%, p@1 `51`) | **`94 / 96` (97.9%, +10.4 pp, p@1 `86`)** | `1.74 → 1.14` | `656.4s → 349.9s` (**-46.7%**) | `1174.1k → 329.1k` (**-72.0%**) | `32,746 → 21,121` (**-35.5%**) | `28.29 → 6.75` (**-76.1%**) |
+
+- **Paired Win/Loss (`deepseek-v4.1-flash-1214`, 106 tasks)**: Both Pass `93` | **Skill-Only Win `11`** | Base-Only Win `0` | Both Fail `2`.
+- **Visual Galleries (`deepseek-v4.1-flash-1214`)**: [Interactive HTML Gallery](docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html) · [Full 106-Task Markdown Index](docs/benchmarks/muse/deepseek-v4.1-flash-1214/GALLERY.md)
+
 ### Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation
 
-Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** (Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings via `codex` `gpt-6-luna`, max 10 workers):
+Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** (Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings, max 10 concurrent workers):
 
 | Model | Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid & No-Overlap (Base → Skill) | Official Final Gated Rubric Score (Base → Skill) | VLM Judge |
 | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -68,6 +82,8 @@ Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-s
 | **`gpt-6.2-sol`** | Best-of-3 (`Pass@3`) | `106/106 → 106/106` | `106/106` (100.0%) → **`106/106` (100.0%)** | `78.6%` → **`75.3%` (-3.3 pp)** | `gpt-6-luna` |
 | **`gpt-6-luna`** | Single-Sample (`sample_1`) | `103/106 → 106/106` | `77/106` (72.6%) → **`98/106` (92.5%)** | `53.9%` → **`65.7%` (+11.8 pp)** | `gpt-6-luna` |
 | **`gpt-6-luna`** | Best-of-3 (`Pass@3`) | `105/106 → 106/106` | `90/106` (84.9%) → **`106/106` (100.0%)** | `63.4%` → **`71.4%` (+8.0 pp)** | `gpt-6-luna` |
+| **`deepseek-v4.1-flash-1214`** | Single-Sample (`sample_1`) | `65/106 → 94/106` | `63/106` (59.4%) → **`94/106` (88.7%)** | `59.3%` → **`87.9%` (+28.6 pp)** | `deepseek-v4.1-flash-1214` |
+| **`deepseek-v4.1-flash-1214`** | Best-of-3 (`Pass@3`) | `97/106 → 105/106` | `97/106` (91.5%) → **`104/106` (98.1%)** | `90.6%` → **`97.3%` (+6.7 pp)** | `deepseek-v4.1-flash-1214` |
 
 | Model (Protocol) | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -75,6 +91,8 @@ Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-s
 | **`gpt-6.2-sol`** (Best-of-3 (`Pass@3`)) | `84.0%` → **`77.4%`** | `63.2%` → **`55.7%`** | `67.9%` → **`68.9%`** | `86.8%` → **`87.7%`** | `84.0%` → **`81.1%`** | `85.8%` → **`81.1%`** |
 | **`gpt-6-luna`** (Single-Sample (`sample_1`)) | `62.3%` → **`75.5%`** | `41.5%` → **`47.2%`** | `46.2%` → **`51.9%`** | `59.4%` → **`77.4%`** | `61.3%` → **`71.7%`** | `52.8%` → **`70.8%`** |
 | **`gpt-6-luna`** (Best-of-3 (`Pass@3`)) | `71.7%` → **`79.2%`** | `50.0%` → **`47.2%`** | `51.9%` → **`59.4%`** | `67.9%` → **`84.0%`** | `69.8%` → **`80.2%`** | `68.9%` → **`78.3%`** |
+| **`deepseek-v4.1-flash-1214`** (Single-Sample (`sample_1`)) | `59.4%` → **`88.7%`** | `59.4%` → **`86.8%`** | `59.4%` → **`86.8%`** | `59.4%` → **`88.7%`** | `58.5%` → **`87.7%`** | `59.4%` → **`88.7%`** |
+| **`deepseek-v4.1-flash-1214`** (Best-of-3 (`Pass@3`)) | `90.6%` → **`98.1%`** | `90.6%` → **`96.2%`** | `90.6%` → **`96.2%`** | `90.6%` → **`98.1%`** | `90.6%` → **`97.2%`** | `90.6%` → **`98.1%`** |
 
 ---
 

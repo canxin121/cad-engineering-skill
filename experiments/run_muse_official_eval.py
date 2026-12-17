@@ -14,7 +14,10 @@ Conforms directly to upstream `dong7313/muse` (`vendor/muse/src/judge_system/`):
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +34,7 @@ from experiments.run_muse_model import TASKS_META_PATH, candidate_attempt_dirs
 
 CQ_PY = "/tmp/cq-venv/bin/python"
 CODEX_BIN = "/usr/local/bin/codex"
+CLAUDE_BIN = shutil.which("claude") or "/home/canxin/.local/bin/claude"
 CASES_DIR = REPO / "data" / "benchmarks" / "muse" / "cases"
 FOURVIEW_SCRIPT = REPO / "scripts" / "render_4view_drawing.py"
 VTK_SCRIPT = REPO / "scripts" / "render_vtk_cad.py"
@@ -119,6 +123,7 @@ JUDGE_OUTPUT_SCHEMA = {
 
 STAGE12_WORKER_CODE = r"""
 import json
+import os
 import sys
 from pathlib import Path
 import cadquery as cq
@@ -131,7 +136,8 @@ from OCP.TopoDS import TopoDS
 sys.path.insert(0, sys.argv[1])
 from scripts.render_vtk_cad import extract_solids
 
-sol_path = sys.argv[2]
+sol_path = str(Path(sys.argv[2]).resolve())
+os.chdir(str(Path(sol_path).parent))
 gt_count = int(sys.argv[3])
 rel_thresh = 0.01
 
@@ -262,7 +268,8 @@ Task instructions:
 - Do NOT invoke any shell commands or tools; evaluate directly from the two attached images (`Image 1` = `<Reference_SVG>`, `Image 2` = `<Generated_SVG>`).
 - Evaluate `<Generated_SVG>` (Image 2) strictly against `<Evaluation_Rubric>` across all 6 categories.
 - Use `<Reference_SVG>` (Image 1) only as the visual anchor for comparison (do NOT score Image 1).
-- Output strict JSON matching the required schema."""
+- Output strict JSON matching the required schema:
+  {{"overall_score_normalized": <float 0..1>, "overall_summary": "<string>", "items": [{{"category_en": "Assembly Readiness", "score": 0 or 1, "rationale": "<string>"}}, {{"category_en": "Joint Design", "score": 0 or 1, "rationale": "<string>"}}, {{"category_en": "Tolerance", "score": 0 or 1, "rationale": "<string>"}}, {{"category_en": "Functional Adaptation", "score": 0 or 1, "rationale": "<string>"}}, {{"category_en": "Usage Stability", "score": 0 or 1, "rationale": "<string>"}}, {{"category_en": "Manufacturability", "score": 0 or 1, "rationale": "<string>"}}]}}"""
 
 
 def ensure_white_bg_png(src_png: Path, dst_png: Path) -> Path:
@@ -360,6 +367,188 @@ def run_stage12_and_drawing(
     )
     s12_cache.write_text(json.dumps(s12, indent=2), encoding="utf-8")
     return s12
+
+
+def extract_valid_judge_payload(raw_text: str) -> dict | None:
+    txt = raw_text.strip()
+    if not txt:
+        return None
+    txt = re.sub(r"^```(?:json)?\s*", "", txt, flags=re.IGNORECASE)
+    txt = re.sub(r"\s*```$", "", txt)
+    candidates = [txt]
+    first_b = txt.find("{")
+    last_b = txt.rfind("}")
+    if first_b != -1 and last_b > first_b:
+        candidates.append(txt[first_b : last_b + 1])
+    for cand in candidates:
+        try:
+            obj = json.loads(cand)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        items = obj.get("items")
+        if not isinstance(items, list):
+            continue
+        found_cats = {it.get("category_en") for it in items if isinstance(it, dict)}
+        if set(RUBRIC_CATEGORIES).issubset(found_cats):
+            return obj
+    return None
+
+
+def run_claude_vlm_judge(
+    *,
+    tid: str,
+    s12: dict,
+    judge_model: str,
+    judge_api_model: str,
+    reasoning_effort: str,
+    codex_sem: threading.Semaphore,
+    empty_dir: Path,
+    timeout_s: int = 540,
+) -> dict:
+    cand_png = Path(s12["candidate_visual_png"]) if s12.get("candidate_visual_png") else None
+    ref_png = Path(s12["reference_visual_png"])
+    if not s12.get("sandbox_ok") or cand_png is None or not cand_png.is_file():
+        zero_items = [
+            {"category_en": c, "score": 0, "rationale": "Sandbox execution failed; no candidate visual."}
+            for c in RUBRIC_CATEGORIES
+        ]
+        return {
+            "judge_model": judge_model,
+            "judge_runner": "claude",
+            "judged": False,
+            "raw_rubric_score": 0.0,
+            "official_gated_score": 0.0,
+            "overall_summary": "Sandbox failed; forced to 0 per official MUSE funnel.",
+            "items": zero_items,
+            "category_scores": {c: 0 for c in RUBRIC_CATEGORIES},
+            "error": s12.get("error") or "missing_candidate_visual",
+        }
+
+    case_dir = CASES_DIR / tid
+    task_text = (case_dir / "design_description.md").read_text(encoding="utf-8")
+    rubric_text = (case_dir / "evaluation_rubric.md").read_text(encoding="utf-8")
+    prompt = (
+        build_alignment_prompt(task_text, rubric_text, ref_png.name, cand_png.name)
+        + "\n- Keep internal reasoning concise (inspect each of the 6 categories once without repetition, then emit the JSON immediately)."
+    )
+
+    ref_b64 = base64.b64encode(ref_png.read_bytes()).decode("ascii")
+    cand_b64 = base64.b64encode(cand_png.read_bytes()).decode("ascii")
+    stream_input = (
+        json.dumps(
+            {
+                "type": "user",
+                "message": {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {"type": "base64", "media_type": "image/png", "data": ref_b64},
+                        },
+                        {
+                            "type": "image",
+                            "source": {"type": "base64", "media_type": "image/png", "data": cand_b64},
+                        },
+                        {"type": "text", "text": prompt},
+                    ],
+                },
+            }
+        )
+        + "\n"
+    )
+
+    payload = None
+    last_exc = ""
+    cmd = [
+        CLAUDE_BIN,
+        "-p",
+        "--no-session-persistence",
+        "--dangerously-skip-permissions",
+        "--disable-slash-commands",
+        "--no-chrome",
+        "--model",
+        judge_api_model,
+        "--effort",
+        reasoning_effort,
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--tools",
+        "",
+    ]
+    for attempt in range(1, 4):
+        with codex_sem:
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=str(empty_dir),
+                    input=stream_input,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_s,
+                    check=False,
+                )
+                result_text = ""
+                for ln in (proc.stdout or "").splitlines():
+                    ln = ln.strip()
+                    if not ln or '"type":"result"' not in ln:
+                        continue
+                    try:
+                        ev = json.loads(ln)
+                    except json.JSONDecodeError:
+                        continue
+                    if ev.get("type") == "result" and not ev.get("is_error"):
+                        result_text = str(ev.get("result") or "")
+                parsed = extract_valid_judge_payload(result_text)
+                if proc.returncode == 0 and parsed is not None:
+                    payload = parsed
+                    break
+                err_tail = ((proc.stderr or "") + "\n" + result_text[-200:]).strip()[-300:]
+                last_exc = f"att={attempt} rc={proc.returncode}: {err_tail}"
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                last_exc = f"att={attempt} exc={type(exc).__name__}: {exc}"
+        if attempt < 3:
+            time.sleep(2.0 * attempt)
+
+    if payload is None:
+        zero_items = [
+            {"category_en": c, "score": 0, "rationale": f"Judge error: {last_exc[:160]}"}
+            for c in RUBRIC_CATEGORIES
+        ]
+        return {
+            "judge_model": judge_model,
+            "judge_runner": "claude",
+            "judged": False,
+            "raw_rubric_score": 0.0,
+            "official_gated_score": 0.0,
+            "overall_summary": "",
+            "items": zero_items,
+            "category_scores": {c: 0 for c in RUBRIC_CATEGORIES},
+            "error": last_exc,
+        }
+
+    cat_map = {c: 0 for c in RUBRIC_CATEGORIES}
+    for it in payload.get("items") or []:
+        c = it.get("category_en")
+        if c in cat_map:
+            cat_map[c] = 1 if int(it.get("score", 0)) >= 1 else 0
+    raw_score = round(sum(cat_map.values()) / 6.0, 4)
+    gated_score = raw_score if s12["stage2_pass"] else 0.0
+    return {
+        "judge_model": judge_model,
+        "judge_runner": "claude",
+        "judged": True,
+        "raw_rubric_score": raw_score,
+        "official_gated_score": gated_score,
+        "overall_summary": str(payload.get("overall_summary", "")),
+        "items": payload.get("items") or [],
+        "category_scores": cat_map,
+        "error": "",
+    }
 
 
 def run_codex_vlm_judge(
@@ -535,6 +724,8 @@ def evaluate_model(
     force_stage3: bool,
     attempt_mode: str = "pass3",
     only_tasks: set[str] | None = None,
+    judge_runner: str = "codex",
+    judge_api_model: str | None = None,
 ) -> dict:
     model_dir = REPO / "results" / "muse" / model
     tasks = [m for m in json.loads(TASKS_META_PATH.read_text(encoding="utf-8")) if not only_tasks or m["task_id"] in only_tasks]
@@ -579,8 +770,13 @@ def evaluate_model(
     schema_path = empty_dir / "rubric_schema.json"
     schema_path.write_text(json.dumps(JUDGE_OUTPUT_SCHEMA, indent=2), encoding="utf-8")
     codex_sem = threading.Semaphore(workers)
+    eff_judge_api = judge_api_model or judge_model
+    judge_slug = judge_model.replace("/", "_")
 
-    print(f"=== [{model}] Running Official MUSE Stage 3 VLM Judge via codex ({judge_model}, max_workers={workers}) ===", flush=True)
+    print(
+        f"=== [{model}] Running Official MUSE Stage 3 VLM Judge via {judge_runner} ({judge_model}, max_workers={workers}) ===",
+        flush=True,
+    )
 
     def eval_s3(item: tuple[dict, str]) -> dict:
         meta, arm = item
@@ -589,22 +785,35 @@ def evaluate_model(
         rec = json.loads((arm_dir / "record.json").read_text(encoding="utf-8"))
         best_dir = candidate_attempt_dirs(arm_dir, rec)[0]
         use_s1_sep = (attempt_mode == "sample1" and best_dir.name != "attempt_1")
-        out_f = arm_dir / (f"official_eval_sample1_{judge_model}.json" if use_s1_sep else f"official_eval_{judge_model}.json")
+        out_f = arm_dir / (
+            f"official_eval_sample1_{judge_slug}.json" if use_s1_sep else f"official_eval_{judge_slug}.json"
+        )
         s12 = s12_map[(tid, arm)]
         if not force_stage3 and out_f.is_file():
             cached = json.loads(out_f.read_text(encoding="utf-8"))
             if cached.get("stage3", {}).get("judged") is True or not s12.get("sandbox_ok"):
                 return cached
-        s3 = run_codex_vlm_judge(
-            tid=tid,
-            s12=s12,
-            judge_model=judge_model,
-            provider=provider,
-            reasoning_effort=reasoning_effort,
-            codex_sem=codex_sem,
-            schema_path=schema_path,
-            empty_dir=empty_dir,
-        )
+        if judge_runner == "claude":
+            s3 = run_claude_vlm_judge(
+                tid=tid,
+                s12=s12,
+                judge_model=judge_model,
+                judge_api_model=eff_judge_api,
+                reasoning_effort=reasoning_effort,
+                codex_sem=codex_sem,
+                empty_dir=empty_dir,
+            )
+        else:
+            s3 = run_codex_vlm_judge(
+                tid=tid,
+                s12=s12,
+                judge_model=eff_judge_api,
+                provider=provider,
+                reasoning_effort=reasoning_effort,
+                codex_sem=codex_sem,
+                schema_path=schema_path,
+                empty_dir=empty_dir,
+            )
         rec_out = {"task_id": tid, "arm": arm, "stage12": s12, "stage3": s3}
         out_f.write_text(json.dumps(rec_out, indent=2, ensure_ascii=False), encoding="utf-8")
         if attempt_mode == "pass3":
@@ -644,8 +853,10 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Run Official 3-Stage MUSE Evaluation Pipeline.")
     ap.add_argument("--models", nargs="+", default=["gpt-6.2-sol", "gpt-6-luna"])
     ap.add_argument("--judge-model", default="gpt-6.2-sol")
+    ap.add_argument("--judge-runner", choices=["codex", "claude"], default="codex")
+    ap.add_argument("--judge-api-model", default=None)
     ap.add_argument("--provider", default="local")
-    ap.add_argument("--workers", type=int, default=10, help="Max concurrent codex VLM judge processes (<= 10).")
+    ap.add_argument("--workers", type=int, default=10, help="Max concurrent VLM judge processes (<= 10).")
     ap.add_argument("--stage12-workers", type=int, default=24)
     ap.add_argument("--reasoning-effort", default="high")
     ap.add_argument("--stage12-only", action="store_true")
@@ -667,6 +878,8 @@ def main() -> None:
             force_stage3=args.force_stage3,
             attempt_mode=args.attempt_mode,
             only_tasks=only,
+            judge_runner=args.judge_runner,
+            judge_api_model=args.judge_api_model,
         )
         print(json.dumps(s, indent=2), flush=True)
 
