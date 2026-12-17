@@ -16,10 +16,10 @@ test:
 	uv run python -m unittest discover -s tests -v
 
 compile-check:
-	uv run python -m compileall -q cadprobe experiments scripts skills tests
+	uv run python -m compileall -q experiments scripts skills tests
 
 lint:
-	uv run ruff check cadprobe experiments scripts skills tests
+	uv run ruff check experiments scripts skills tests
 
 clean:
 	find . -type d -name "__pycache__" -prune -exec rm -rf {} +

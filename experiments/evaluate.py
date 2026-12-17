@@ -6,10 +6,10 @@ import argparse
 import json
 from typing import Any
 
-from cadprobe.benchmarks import BENCHMARKS, status_all
-from cadprobe.paths import DATA, RESULTS
-from cadprobe.tasks import folder, read, save, sha, tasks
+from experiments.benchmarks import BENCHMARKS, status_all
+from experiments.paths import DATA, RESULTS
 from experiments.score import grade
+from experiments.tasks import folder, read, save, sha, tasks
 
 
 def verify_release() -> dict[str, Any]:

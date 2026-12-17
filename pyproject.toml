@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cadprobe"
+name = "cad-engineering-skill"
 version = "0.1.0"
 description = "Multi-benchmark evaluation harness and self-contained engineering skill for complex CAD modeling"
 readme = "README.md"
@@ -23,7 +23,7 @@ dev = [
 package = true
 
 [tool.setuptools.packages.find]
-include = ["cadprobe*", "experiments*", "scripts*"]
+include = ["experiments*", "scripts*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -8,11 +8,11 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from cadprobe.benchmarks.base import BenchmarkAdapter
-from cadprobe.benchmarks.cadworld import CadWorldAdapter
-from cadprobe.benchmarks.muse import MuseAdapter
-from cadprobe.benchmarks.parametric_cad_bench import ParametricCadBenchV3Adapter
-from cadprobe.paths import DATA, PUBLIC, ROOT, VENDOR
+from experiments.benchmarks.base import BenchmarkAdapter
+from experiments.benchmarks.cadworld import CadWorldAdapter
+from experiments.benchmarks.muse import MuseAdapter
+from experiments.benchmarks.parametric_cad_bench import ParametricCadBenchV3Adapter
+from experiments.paths import DATA, PUBLIC, ROOT, VENDOR
 
 BENCHMARKS: dict[str, BenchmarkAdapter] = {
     "muse": MuseAdapter(),

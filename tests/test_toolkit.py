@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from unittest import TestCase
 
-from cadprobe.paths import ROOT
+from experiments.paths import ROOT
 
 SKILL_DIR = ROOT / "skills" / "cad-engineering"
 SCRIPTS_DIR = SKILL_DIR / "scripts"
@@ -1043,7 +1043,7 @@ class CadKitStandaloneCliTest(TestCase):
             SCRIPTS_DIR / "fc_archive_probe.py",
         ]
         self.assertEqual(len(expected_files), 10)
-        forbidden = ("MUSE", "CADWorld", "Parametric CAD Bench", "CADTestBench", "cadprobe")
+        forbidden = ("MUSE", "CADWorld", "Parametric CAD Bench", "CADTestBench", "cad-engineering-skill")
         for path in expected_files:
             self.assertTrue(path.is_file(), f"Missing bundled skill file: {path}")
             text = path.read_text(encoding="utf-8")

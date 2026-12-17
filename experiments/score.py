@@ -7,9 +7,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from cadprobe.benchmarks import BENCHMARKS, get_adapter
-from cadprobe.paths import RESULTS
-from cadprobe.tasks import folder, save, sha, tasks
+from experiments.benchmarks import BENCHMARKS, get_adapter
+from experiments.paths import RESULTS
+from experiments.tasks import folder, save, sha, tasks
 
 SCORER = "multi-benchmark-v2"
 
@@ -57,7 +57,7 @@ def run(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Score CADProbe runs on registered benchmarks.")
+    parser = argparse.ArgumentParser(description="Score model runs on registered CAD benchmarks.")
     parser.add_argument("--benchmark", choices=sorted(BENCHMARKS.keys()), default="muse")
     parser.add_argument("--category", default="all")
     parser.add_argument("--phase", default="all")

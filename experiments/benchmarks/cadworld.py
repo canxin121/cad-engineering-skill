@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from cadprobe.benchmarks.base import BenchmarkAdapter, BenchmarkInfo
-from cadprobe.paths import ROOT, VENDOR
+from experiments.benchmarks.base import BenchmarkAdapter, BenchmarkInfo
+from experiments.paths import ROOT, VENDOR
 
 
 def _sha256_text(text: str) -> str:

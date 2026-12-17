@@ -5,11 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 
-from cadprobe.benchmarks import BENCHMARKS, status_all, sync_all
+from experiments.benchmarks import BENCHMARKS, status_all, sync_all
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Index and inspect CADProbe benchmarks.")
+    parser = argparse.ArgumentParser(description="Index and inspect registered CAD benchmarks.")
     parser.add_argument(
         "--benchmarks",
         nargs="+",

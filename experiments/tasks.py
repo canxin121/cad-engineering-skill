@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from cadprobe.paths import PUBLIC, RESULTS
+from experiments.paths import PUBLIC, RESULTS
 
 
 def canonical(data: Any) -> str:

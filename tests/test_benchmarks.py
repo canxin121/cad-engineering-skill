@@ -2,10 +2,10 @@
 
 from unittest import TestCase
 
-from cadprobe.benchmarks import BENCHMARKS, status_all
-from cadprobe.paths import VENDOR
-from cadprobe.tasks import tasks
+from experiments.benchmarks import BENCHMARKS, status_all
 from experiments.evaluate import verify_release
+from experiments.paths import VENDOR
+from experiments.tasks import tasks
 
 
 class BenchmarkIntegrationTest(TestCase):

@@ -706,11 +706,16 @@ cad-engineering-skill/
 │   ├── index.html                         # Unified Multi-Model Interactive Hub (model switcher & side-by-side)
 │   └── benchmarks/muse/
 │       ├── gpt-6.2-sol/                   # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
-│       └── gpt-6-luna/                    # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
+│       ├── gpt-6-luna/                    # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
+│       └── deepseek-v4.1-flash-1214/      # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
 ├── results/muse/                          # Raw model-namespaced run artifacts (git-ignored)
 │   ├── gpt-6.2-sol/                       # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
-│   └── gpt-6-luna/                        # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
+│   ├── gpt-6-luna/                        # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
+│   └── deepseek-v4.1-flash-1214/          # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
 ├── experiments/
+│   ├── benchmarks/                        # Multi-benchmark registry & adapters (MUSE, CADWorld, Parametric CAD Bench)
+│   ├── paths.py                           # Centralized repository path definitions
+│   ├── tasks.py                           # Task catalog loader & atomic JSON utilities
 │   ├── run_muse_model.py                  # Multi-model 106-task runner & VTK comparison card builder
 │   ├── run_muse_official_eval.py          # Official 3-stage MUSE evaluator & 6-category VLM rubric judge
 │   ├── evaluate.py                        # Cohort evaluation entry point
@@ -720,7 +725,6 @@ cad-engineering-skill/
 │   ├── render_4view_drawing.py            # ISO 4-view Z-up HLR engineering drawing renderer
 │   ├── build_docs_galleries.py            # Multi-model docs/ & README synchronizer
 │   └── sync_benchmarks.py                 # Benchmark vendor sync utility
-├── cadprobe/                              # Benchmark registry, paths & task loaders
 ├── data/                                  # Benchmark task catalog & canonical prompt templates
 ├── tests/                                 # Unit tests for toolkit & benchmark agnosticism
 ├── Makefile
