@@ -45,6 +45,13 @@ SHOWCASE_17 = [
     ("over_the_door_hook", "Over-the-Door Hook Rack", "21 parts"),
 ]
 
+SHOWCASE_4 = [
+    ("bookshelf", "Tall Multi-Tier Bookshelf", "44 parts"),
+    ("chair_3_double_back", "Double-Back Dining Chair", "28 parts"),
+    ("over_the_door_hook", "Over-the-Door Hook Rack", "21 parts"),
+    ("vase_wave_twist", "Twisted Wave Organic Vase", "1 part"),
+]
+
 
 def fmt_pct_delta(b: float, s: float) -> str:
     if b <= 0:
@@ -463,7 +470,7 @@ function applyFilters() {{
     (DOCS / "index.html").write_text(page, encoding="utf-8")
 
 
-def build_slice_table_md(model: str, summary: dict) -> str:
+def build_slice_table_md(model: str, summary: dict, rel_prefix: str = "docs/benchmarks/muse/") -> str:
     slice_labels = [
         ("all", "All Tasks (106)"),
         ("assembly", "Assemblies (69)"),
@@ -473,7 +480,7 @@ def build_slice_table_md(model: str, summary: dict) -> str:
     ]
     p3 = summary["paired"]["pass_at_3"]
     lines = [
-        f"### `{model}` — 5-Slice Breakdown (`results/muse/{model}/`)",
+        f"### `{model}` — 5-Slice Breakdown",
         "",
         "| Slice | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Avg Attempts (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -494,14 +501,17 @@ def build_slice_table_md(model: str, summary: dict) -> str:
         )
     lines.extend([
         "",
-        (f"- **Paired Win/Loss (`{model}`, 106 tasks)**: Both Pass `{p3['both_pass']}` | "
-        f"**Skill-Only Win `{p3['skill_only_pass']}`** | Base-Only Win `{p3['base_only_pass']}` | Both Fail `{p3['both_fail']}`."),
-        (f"- **Visual Galleries (`{model}`)**: "
-        f"[Interactive HTML Gallery](docs/benchmarks/muse/{model}/index.html) · "
-        f"[Full 106-Task Markdown Index](docs/benchmarks/muse/{model}/GALLERY.md)"),
+        (
+            f"- **Paired Win/Loss (`{model}`, 106 tasks)**: Both Pass `{p3['both_pass']}` | "
+            f"**Skill-Only Win `{p3['skill_only_pass']}`** | Base-Only Win `{p3['base_only_pass']}` | Both Fail `{p3['both_fail']}`."
+        ),
+        (
+            f"- **Visual Galleries (`{model}`)**: "
+            f"[Interactive HTML Gallery]({rel_prefix}{model}/index.html) · "
+            f"[Full 106-Task Markdown Index]({rel_prefix}{model}/GALLERY.md)"
+        ),
     ])
     return "\n".join(lines)
-
 
 
 def build_official_muse_md(models: list[str]) -> str:
@@ -543,7 +553,7 @@ def build_official_muse_md(models: list[str]) -> str:
     if not found_any:
         return ""
     return (
-        "### Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation\n\n"
+        "## Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation\n\n"
         "Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** "
         "(Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → "
         "Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings, max 10 concurrent workers):\n\n"
@@ -553,55 +563,115 @@ def build_official_muse_md(models: list[str]) -> str:
     )
 
 
-def update_readme(
+def write_muse_benchmark_readme(
     models: list[str],
     summaries: dict[str, dict],
     records_by_model: dict[str, dict[str, dict[str, dict]]],
 ) -> None:
+    """Write full 5-slice tables, 6-category official rubric tables, and 17-task showcase to docs/benchmarks/muse/README.md."""
     primary = models[0]
-    p_all = summaries[primary]["slices"]["all"]["with_skill"]
-    p_pass, p_pct = p_all["pass_at_3"], p_all["pass_at_3_pct"]
-
     lb_rows = [
         "| Model | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Paired Win / Loss | Avg Attempts | Avg Wall Time | Avg Input Tokens | 106-Task Visual Gallery |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    hl_parts = []
     for m in models:
         s = summaries[m]["slices"]["all"]
         b, w = s["baseline"], s["with_skill"]
         p3 = summaries[m]["paired"]["pass_at_3"]
         gain = w["pass_at_3_pct"] - b["pass_at_3_pct"]
-        hl_parts.append(f"**{w['pass_at_3']}/106 ({w['pass_at_3_pct']:.1f}%)** on `{m}` (vs. `{b['pass_at_3']}/106` baseline)")
         lb_rows.append(
             f"| **`{m}`** | `{b['pass_at_3']} / 106` ({b['pass_at_3_pct']:.1f}%, p@1 `{b['pass_at_1']}`) | "
             f"**`{w['pass_at_3']} / 106` ({w['pass_at_3_pct']:.1f}%, +{gain:.1f} pp, p@1 `{w['pass_at_1']}`)** | "
             f"`+{p3['skill_only_pass']} / -{p3['base_only_pass']}` | `{b['avg_attempts']:.2f} → {w['avg_attempts']:.2f}` | "
             f"`{b['avg_wall_s_total']:.1f}s → {w['avg_wall_s_total']:.1f}s` | "
             f"`{b['avg_in_tok_total']/1000:.1f}k → {w['avg_in_tok_total']/1000:.1f}k` | "
-            f"[HTML](docs/benchmarks/muse/{m}/index.html) · [MD](docs/benchmarks/muse/{m}/GALLERY.md) |"
+            f"[HTML]({m}/index.html) · [MD]({m}/GALLERY.md) |"
         )
 
-    per_model_tables = "\n\n".join(build_slice_table_md(m, summaries[m]) for m in models)
+    per_model_tables = "\n\n".join(build_slice_table_md(m, summaries[m], rel_prefix="") for m in models)
     official_muse_md = build_official_muse_md(models)
 
     show_recs = records_by_model[primary]
     show_pass_cnt = sum(1 for tid, _, _ in SHOWCASE_17 if show_recs[tid]["with_skill"]["pass_preflight"])
-    show_tbl = [
-        "| Task | Parts (Target / Actual) | Bounding Box (mm) | Overlaps | Strict Physics Preflight |",
-        "| :--- | :---: | :---: | :---: | :---: |",
-    ]
     show_cards = []
     for idx, (tid, title, part_lbl) in enumerate(SHOWCASE_17, 1):
-        ws = show_recs[tid]["with_skill"]
-        bb = ws.get("bbox_mm") or [0.0, 0.0, 0.0]
-        st = "✅ PASS" if ws["pass_preflight"] else "❌ FAIL"
-        show_tbl.append(
-            f"| `{tid}` | {ws['expected_solids']} / {ws.get('solid_count', '?')} | "
-            f"`{bb[0]:.1f} × {bb[1]:.1f} × {bb[2]:.1f}` | {ws.get('overlap_count', 0)} | {st} |"
-        )
         show_cards.extend([
             f"### {idx}. {title} (`{tid}`, {part_lbl})",
+            "",
+            f"![{title}]({primary}/comparisons/compare_{tid}.png)",
+            "",
+        ])
+
+    detail_md = f"""# MUSE 106-Task Benchmark — Detailed Multi-Model Report
+
+[← Back to Main README](../../../README.md) · [Open Interactive Multi-Model Hub (`docs/index.html`)](../../index.html)
+
+Full evaluation across **all 106 official [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery tasks** (`codex` / `claude`, `high` reasoning effort, max 10 concurrent workers) under symmetric `fresh_pass@3_no_resume` protocol (up to 3 independent attempts from clean working directories, stopping on first pass).
+
+## Deterministic Physics & Geometry Preflight Summary
+
+{chr(10).join(lb_rows)}
+
+{per_model_tables}
+
+{official_muse_md}
+
+## 17-Task Representative Visual Showcase (`{primary}`, {show_pass_cnt} / 17 PASS)
+
+Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Skill**. Browse all 106 tasks per model in [`docs/index.html`](../../index.html).
+
+{chr(10).join(show_cards).rstrip()}
+"""
+    (DOCS_MUSE / "README.md").write_text(detail_md, encoding="utf-8")
+
+
+def update_readme(
+    models: list[str],
+    summaries: dict[str, dict],
+    records_by_model: dict[str, dict[str, dict[str, dict]]],
+) -> None:
+    write_muse_benchmark_readme(models, summaries, records_by_model)
+
+    primary = models[0]
+    p_all = summaries[primary]["slices"]["all"]["with_skill"]
+    p_pass, p_pct = p_all["pass_at_3"], p_all["pass_at_3_pct"]
+
+    summary_rows = [
+        "| Model | Preflight Pass@1 | Preflight Pass@3 | Official Rubric (`sample_1`) | Official Rubric (`Pass@3`) | Time / Input Tok Δ | Gallery |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    hl_parts = []
+    for m in models:
+        s = summaries[m]["slices"]["all"]
+        b, w = s["baseline"], s["with_skill"]
+        gain_p3 = w["pass_at_3_pct"] - b["pass_at_3_pct"]
+        hl_parts.append(f"**{w['pass_at_3']}/106 ({w['pass_at_3_pct']:.1f}%)** on `{m}`")
+
+        off_s1, off_p3, _ = load_official_bundle(m)
+        if off_s1 and off_p3:
+            s1_b = off_s1["arms"]["baseline"]["official_final_gated_pct"]
+            s1_w = off_s1["arms"]["with_skill"]["official_final_gated_pct"]
+            p3_b = off_p3["arms"]["baseline"]["official_final_gated_pct"]
+            p3_w = off_p3["arms"]["with_skill"]["official_final_gated_pct"]
+            s1_cell = f"`{s1_b:.1f}%` → **`{s1_w:.1f}%`**"
+            p3_cell = f"`{p3_b:.1f}%` → **`{p3_w:.1f}%`**"
+        else:
+            s1_cell = "—"
+            p3_cell = "—"
+
+        dt = fmt_pct_delta(b["avg_wall_s_total"], w["avg_wall_s_total"])
+        di = fmt_pct_delta(b["avg_in_tok_total"], w["avg_in_tok_total"])
+        summary_rows.append(
+            f"| **`{m}`** | `{b['pass_at_1']}/106` → **`{w['pass_at_1']}/106`** | "
+            f"`{b['pass_at_3']}/106` → **`{w['pass_at_3']}/106`** (+{gain_p3:.1f} pp) | "
+            f"{s1_cell} | {p3_cell} | `{dt}` / `{di}` | "
+            f"[HTML](docs/benchmarks/muse/{m}/index.html) · [MD](docs/benchmarks/muse/{m}/GALLERY.md) |"
+        )
+
+    show_cards = []
+    for tid, title, part_lbl in SHOWCASE_4:
+        show_cards.extend([
+            f"**{title}** (`{tid}`, {part_lbl})",
             "",
             f"![{title}](docs/benchmarks/muse/{primary}/comparisons/compare_{tid}.png)",
             "",
@@ -610,128 +680,68 @@ def update_readme(
     readme_md = f"""# CAD Engineering Skill
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![CAD Backend](https://img.shields.io/badge/CAD-CadQuery-0A7E8C)](#)
-[![Benchmark](https://img.shields.io/badge/MUSE-{p_pass}%2F106%20({p_pct:.1f}%25)-2EA44F)](#benchmark-results-muse-106-tasks)
-[![Skill](https://img.shields.io/badge/skill-zero--dependency-success)](#using-the-skill)
+[![CAD Backend](https://img.shields.io/badge/CAD-CadQuery%20%7C%20FreeCAD-0A7E8C)](#quick-start)
+[![Benchmark](https://img.shields.io/badge/MUSE-{p_pass}%2F106%20({p_pct:.1f}%25)-2EA44F)](#benchmark-summary-muse-106-tasks)
+[![Skill](https://img.shields.io/badge/skill-zero--dependency-success)](#quick-start)
 
-A self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents—paired with a deterministic geometry & assembly verification CLI (`cad_kit.py`) and evaluated across multiple frontier models on the full **106-task [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery benchmark**.
+Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
----
+- **Drop-in Agent Skill**: Concise 56-line `SKILL.md` + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Deterministic Geometry & Assembly Preflight**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), `DISCONNECTED_ASSEMBLY` per-part gap/`dxyz` vectors, coaxial mating holes, anti-tipping stability, and STEP round-trip validity with compact `~376 B` pass output.
+- **Benchmark-Agnostic**: Zero benchmark-specific leakage (`35/35` unit tests), achieving {", ".join(hl_parts)} on the full 106-task [MUSE](https://dong7313.github.io/muse-benchmark/) benchmark.
 
-## Highlights
+## Quick Start
 
-- **Drop-in Agent Skill (`skills/cad-engineering/`)**: Concise 56-line `SKILL.md` with on-demand engineering references and zero external runtime dependencies beyond Python stdlib + the host CAD kernel.
-- **Deterministic Geometry & Assembly Verification (`cad_kit.py`)**:
-  - OCCT validity, watertightness, manifoldness, and bounding-box checks.
-  - Pairwise solid interpenetration (`<= 1%` threshold) and `DISCONNECTED_ASSEMBLY` per-part gap/`dxyz` localization.
-  - Physics-based coaxial mating-hole & pin verification (`MISALIGNED_MATING_HOLES`), anti-tipping stability (`COM_OUTSIDE_FOOTPRINT`), material-efficiency & ergonomic checks, STEP round-trip re-import validation, and `45s` fail-fast execution guard.
-  - **Pass-Minimal JSON** (`~376 B` on clean pass) to minimize context tokens, with 4-way parallel SVG→PNG rendering and lightweight `overview.png` (`~9 KB`) on demand.
-- **Benchmark-Agnostic & Multi-Model Verified**: Strictly free of benchmark-specific leakage (`35/35` unit tests passing), achieving {" and ".join(hl_parts)} under unified physics & ergonomic preflight.
+Copy `skills/cad-engineering/` into your agent's skills directory (e.g., `.claude/skills/`, `.codex/skills/`, or `.agents/skills/`). No repo-specific packages are needed.
 
----
+```bash
+python3 skills/cad-engineering/scripts/cad_kit.py doctor                  # Check available CAD backends
+python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py       # Fast numeric geometry & assembly preflight
+python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render  # Include 4-view orthographic + isometric PNG
+```
 
-## Benchmark Results (MUSE 106 Tasks)
+## Benchmark Summary (MUSE 106 Tasks)
 
-Full runs across **all 106 MUSE CadQuery tasks** (`codex` / `claude`, `high` reasoning effort, max 10 concurrent workers), evaluated symmetrically for both `baseline` and `with_skill` with up to **3 fresh attempts from scratch** (`fresh_pass@3_no_resume`, clean working directory per attempt, no session resume, stopping on first pass):
+Evaluated across all **106 official MUSE CadQuery tasks** (`fresh_pass@3_no_resume`, `baseline` vs. `with_skill`, max 10 workers) under both deterministic OCCT physics preflight and the official 3-stage VLM rubric funnel:
 
-- **Unified Multi-Model Interactive Hub**: [`docs/index.html`](docs/index.html) — switch between models or view **side-by-side 106-task comparisons** offline in any browser.
+- **Interactive Multi-Model Visual Hub**: [`docs/index.html`](docs/index.html) (offline side-by-side 106-task viewer)
+- **Full 5-Slice & 6-Category Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
 
-{chr(10).join(lb_rows)}
+{chr(10).join(summary_rows)}
 
-{per_model_tables}
+## Visual Highlights
 
-{official_muse_md}
-
----
-
-## Unified Visual Showcase: Official Reference vs. Baseline vs. With-Skill (`{primary}`, {show_pass_cnt} / 17 PASS)
-
-All 17 representative MUSE tasks below are rendered directly from `docs/benchmarks/muse/{primary}/comparisons/` (**Official MUSE GT | Baseline | With-Skill**, `1800 × 620` Z-buffered VTK CAD studio views with B-rep feature edges). For all 106 tasks across every model, open [`docs/index.html`](docs/index.html).
-
-{chr(10).join(show_tbl)}
+Representative 3-column renders (**Official MUSE Reference | Baseline | With-Skill**). Browse all 106 tasks in [`docs/index.html`](docs/index.html).
 
 {chr(10).join(show_cards).rstrip()}
 
----
-
-## Using the Skill
-
-Copy `skills/cad-engineering/` into your coding agent's skills directory (e.g., `.codex/skills/`, `.agents/skills/`, or your agent's configured skill path). It is completely self-contained and requires no repo-specific imports.
-
-### Standalone Verification CLI
+## Reproducing Benchmarks
 
 ```bash
-# Check available CAD backends
-python3 skills/cad-engineering/scripts/cad_kit.py doctor
+# Run 106-task MUSE generation (supports --runner codex or --runner claude)
+python experiments/run_muse_model.py --runner codex --model gpt-6.2-sol --workers 10
+python experiments/run_muse_model.py --runner claude --model deepseek-v4.1-flash-1214 --api-model deepseek/deepseek-v4.1-flash --workers 10
 
-# Verify a CadQuery script (numeric-first, fast)
-python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py
+# Run official 3-stage MUSE evaluation & 6-category VLM rubric judge
+python experiments/run_muse_official_eval.py --models deepseek-v4.1-flash-1214 --judge-runner claude --judge-model deepseek-v4.1-flash-1214 --workers 10
 
-# Verify with rendered orthographic + isometric overview
-python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render
-```
-
----
-
-## Running Multi-Model MUSE Evaluations
-
-```bash
-# Run full 106-task MUSE benchmark (baseline + with_skill) for any model -> results/muse/<model>/
-/tmp/cq-venv/bin/python experiments/run_muse_model.py --model gpt-6.2-sol --workers 10
-
-# Run official 3-stage MUSE evaluation (Stage 1+2 OCCT + 4-view drawings + Stage 3 VLM Rubric Judge)
-/tmp/cq-venv/bin/python experiments/run_muse_official_eval.py --models gpt-6.2-sol gpt-6-luna --judge-model gpt-6-luna --workers 10
-
-# Synchronize docs/benchmarks/muse/<model>/, docs/index.html, and README.md
-/tmp/cq-venv/bin/python scripts/build_docs_galleries.py
-
-# Run unit tests, bytecode compile check, and ruff lint
+# Rebuild docs/ galleries & READMEs, then run lint & unit tests
+python scripts/build_docs_galleries.py
 make lint && make compile-check && make test
 ```
 
----
-
-## Repository Structure
+## Repository Layout
 
 ```text
 cad-engineering-skill/
-├── skills/cad-engineering/                # Self-contained drop-in agent skill
-│   ├── SKILL.md                           # Core workflow & first-principles CAD rules (56 lines)
-│   ├── references/                        # On-demand engineering references
-│   └── scripts/                           # Zero-dependency verification toolkit
-│       ├── cad_kit.py                     # Unified CLI (doctor, inspect, check-cq, check-fc)
-│       ├── cq_probe.py                    # CadQuery/OCCT geometry, assembly & physics probe
-│       └── static_checks.py               # AST / static CAD lint checks
-├── docs/                                  # Multi-model 106-task VTK visual comparison galleries
-│   ├── index.html                         # Unified Multi-Model Interactive Hub (model switcher & side-by-side)
-│   └── benchmarks/muse/
-│       ├── gpt-6.2-sol/                   # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
-│       ├── gpt-6-luna/                    # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
-│       └── deepseek-v4.1-flash-1214/      # summary.json, index.html, GALLERY.md, comparisons/compare_<task_id>.png
-├── results/muse/                          # Raw model-namespaced run artifacts (git-ignored)
-│   ├── gpt-6.2-sol/                       # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
-│   ├── gpt-6-luna/                        # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
-│   └── deepseek-v4.1-flash-1214/          # summary.json, results.jsonl, index.html, comparisons/, <task_id>/
-├── experiments/
-│   ├── benchmarks/                        # Multi-benchmark registry & adapters (MUSE, CADWorld, Parametric CAD Bench)
-│   ├── paths.py                           # Centralized repository path definitions
-│   ├── tasks.py                           # Task catalog loader & atomic JSON utilities
-│   ├── run_muse_model.py                  # Multi-model 106-task runner & VTK comparison card builder
-│   ├── run_muse_official_eval.py          # Official 3-stage MUSE evaluator & 6-category VLM rubric judge
-│   ├── evaluate.py                        # Cohort evaluation entry point
-│   └── score.py                           # Multi-benchmark scoring dispatcher
-├── scripts/
-│   ├── render_vtk_cad.py                  # Offscreen VTK Z-Buffer B-rep CAD renderer
-│   ├── render_4view_drawing.py            # ISO 4-view Z-up HLR engineering drawing renderer
-│   ├── build_docs_galleries.py            # Multi-model docs/ & README synchronizer
-│   └── sync_benchmarks.py                 # Benchmark vendor sync utility
-├── data/                                  # Benchmark task catalog & canonical prompt templates
-├── tests/                                 # Unit tests for toolkit & benchmark agnosticism
-├── Makefile
-└── pyproject.toml
+├── skills/cad-engineering/    # Self-contained agent skill (SKILL.md, references/, scripts/cad_kit.py)
+├── docs/                      # Offline multi-model hub (index.html) & per-model 106-task galleries
+├── experiments/               # Multi-benchmark adapters, runners & official 3-stage MUSE evaluator
+├── scripts/                   # VTK B-rep renderer, ISO 4-view drawing renderer & docs builder
+├── data/                      # Task catalogs & release manifests
+└── tests/                     # Unit tests for toolkit & benchmark agnosticism (35 tests)
 ```
 """
-    # Ensure zero stale regex needed on future updates
     _ = re.compile(r"^# CAD Engineering Skill")
     README.write_text(readme_md, encoding="utf-8")
 
@@ -740,7 +750,6 @@ def main() -> None:
     models = discover_completed_models()
     assert models, f"No completed models found under {RESULTS_MUSE}"
 
-    # Remove legacy flat un-namespaced docs directories if present
     for legacy in (DOCS / "assets", DOCS / "gallery", DOCS / "MUSE_106_GALLERY.md"):
         if legacy.is_dir():
             shutil.rmtree(legacy)
@@ -761,7 +770,7 @@ def main() -> None:
 
     write_multi_model_hub(models, summaries, records_by_model)
     update_readme(models, summaries, records_by_model)
-    print(f"DOCS_SYNC_OK: synchronized models={models} (106 PNGs each + docs/index.html + README.md)")
+    print(f"DOCS_SYNC_OK: synchronized models={models} (106 PNGs each + docs/index.html + README.md + docs/benchmarks/muse/README.md)")
 
 
 if __name__ == "__main__":
