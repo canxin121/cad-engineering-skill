@@ -1,6 +1,6 @@
 {
   "benchmark": "muse_official_3stage",
-  "evaluated_model": "deepseek-v4.1-flash-1214",
+  "evaluated_model": "deepseek-v4.1-flash-1214-zero-imprint-full106",
   "judge_model": "deepseek-v4.1-flash-1214",
   "total_tasks": 106,
   "arms": {
@@ -36,32 +36,32 @@
     },
     "with_skill": {
       "n": 106,
-      "stage1_sandbox_ok": 105,
-      "stage1_sandbox_pct": 99.1,
-      "stage2_watertight": 105,
-      "stage2_manifold": 105,
-      "stage2_interpenetration_free": 105,
-      "stage2_component_count_match": 105,
-      "stage2_all_pass": 104,
-      "stage2_all_pass_pct": 98.1,
-      "stage3_raw_rubric_pct": 98.3,
-      "official_final_gated_pct": 97.3,
-      "official_strict_6of6_pass": 101,
+      "stage1_sandbox_ok": 106,
+      "stage1_sandbox_pct": 100.0,
+      "stage2_watertight": 106,
+      "stage2_manifold": 106,
+      "stage2_interpenetration_free": 106,
+      "stage2_component_count_match": 106,
+      "stage2_all_pass": 106,
+      "stage2_all_pass_pct": 100.0,
+      "stage3_raw_rubric_pct": 98.4,
+      "official_final_gated_pct": 98.4,
+      "official_strict_6of6_pass": 103,
       "category_raw_pct": {
-        "Assembly Readiness": 99.1,
-        "Joint Design": 97.2,
+        "Assembly Readiness": 100.0,
+        "Joint Design": 99.1,
         "Tolerance": 97.2,
         "Functional Adaptation": 99.1,
         "Usage Stability": 98.1,
-        "Manufacturability": 99.1
+        "Manufacturability": 97.2
       },
       "category_gated_pct": {
-        "Assembly Readiness": 98.1,
-        "Joint Design": 96.2,
-        "Tolerance": 96.2,
-        "Functional Adaptation": 98.1,
-        "Usage Stability": 97.2,
-        "Manufacturability": 98.1
+        "Assembly Readiness": 100.0,
+        "Joint Design": 99.1,
+        "Tolerance": 97.2,
+        "Functional Adaptation": 99.1,
+        "Usage Stability": 98.1,
+        "Manufacturability": 97.2
       }
     }
   },

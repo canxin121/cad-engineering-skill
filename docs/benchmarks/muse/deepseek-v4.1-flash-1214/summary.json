@@ -1,13 +1,13 @@
 {
   "benchmark": "muse",
-  "model": "deepseek-v4.1-flash-1214",
+  "model": "deepseek-v4.1-flash-1214-zero-imprint-full106",
   "runner": "claude",
   "api_model": "deepseek/deepseek-v4.1-flash",
   "protocol": "fresh_pass@3_no_resume",
   "max_attempts": 3,
   "completed_tasks": 106,
   "total_tasks": 106,
-  "elapsed_s": 11373.9,
+  "elapsed_s": 4284.0,
   "slices": {
     "all": {
       "baseline": {
@@ -43,23 +43,20 @@
       },
       "with_skill": {
         "n": 106,
-        "pass_at_1": 94,
-        "pass_at_1_pct": 88.7,
-        "pass_at_3": 104,
-        "pass_at_3_pct": 98.1,
-        "avg_attempts": 1.15,
-        "avg_wall_s_total": 370.3,
-        "avg_wall_s_final": 288.8,
-        "avg_in_tok_total": 332036.3,
-        "avg_in_tok_final": 270764.5,
-        "avg_out_tok_total": 21616.8,
-        "avg_out_tok_final": 17797.7,
-        "avg_cmds_total": 6.77,
-        "avg_cmds_final": 5.52,
-        "failed_tasks": [
-          "chair_4",
-          "handle_comb"
-        ]
+        "pass_at_1": 100,
+        "pass_at_1_pct": 94.3,
+        "pass_at_3": 106,
+        "pass_at_3_pct": 100.0,
+        "avg_attempts": 1.08,
+        "avg_wall_s_total": 347.1,
+        "avg_wall_s_final": 306.4,
+        "avg_in_tok_total": 189813.4,
+        "avg_in_tok_final": 173062.0,
+        "avg_out_tok_total": 19422.6,
+        "avg_out_tok_final": 17728.9,
+        "avg_cmds_total": 4.32,
+        "avg_cmds_final": 3.98,
+        "failed_tasks": []
       }
     },
     "assembly": {
@@ -90,22 +87,20 @@
       },
       "with_skill": {
         "n": 69,
-        "pass_at_1": 62,
-        "pass_at_1_pct": 89.9,
-        "pass_at_3": 68,
-        "pass_at_3_pct": 98.6,
-        "avg_attempts": 1.13,
-        "avg_wall_s_total": 367.5,
-        "avg_wall_s_final": 297.1,
-        "avg_in_tok_total": 280310.2,
-        "avg_in_tok_final": 233962.0,
-        "avg_out_tok_total": 22815.0,
-        "avg_out_tok_final": 19916.1,
-        "avg_cmds_total": 5.88,
-        "avg_cmds_final": 4.86,
-        "failed_tasks": [
-          "chair_4"
-        ]
+        "pass_at_1": 63,
+        "pass_at_1_pct": 91.3,
+        "pass_at_3": 69,
+        "pass_at_3_pct": 100.0,
+        "avg_attempts": 1.12,
+        "avg_wall_s_total": 393.0,
+        "avg_wall_s_final": 330.4,
+        "avg_in_tok_total": 201278.6,
+        "avg_in_tok_final": 175544.5,
+        "avg_out_tok_total": 22936.1,
+        "avg_out_tok_final": 20334.2,
+        "avg_cmds_total": 4.49,
+        "avg_cmds_final": 3.97,
+        "failed_tasks": []
       }
     },
     "single": {
@@ -135,22 +130,20 @@
       },
       "with_skill": {
         "n": 37,
-        "pass_at_1": 32,
-        "pass_at_1_pct": 86.5,
-        "pass_at_3": 36,
-        "pass_at_3_pct": 97.3,
-        "avg_attempts": 1.19,
-        "avg_wall_s_total": 375.6,
-        "avg_wall_s_final": 273.5,
-        "avg_in_tok_total": 428498.5,
-        "avg_in_tok_final": 339396.1,
-        "avg_out_tok_total": 19382.3,
-        "avg_out_tok_final": 13847.0,
-        "avg_cmds_total": 8.43,
-        "avg_cmds_final": 6.76,
-        "failed_tasks": [
-          "handle_comb"
-        ]
+        "pass_at_1": 37,
+        "pass_at_1_pct": 100.0,
+        "pass_at_3": 37,
+        "pass_at_3_pct": 100.0,
+        "avg_attempts": 1.0,
+        "avg_wall_s_total": 261.6,
+        "avg_wall_s_final": 261.6,
+        "avg_in_tok_total": 168432.4,
+        "avg_in_tok_final": 168432.4,
+        "avg_out_tok_total": 12870.5,
+        "avg_out_tok_final": 12870.5,
+        "avg_cmds_total": 4.0,
+        "avg_cmds_final": 4.0,
+        "failed_tasks": []
       }
     },
     "hard_10plus": {
@@ -179,22 +172,20 @@
       },
       "with_skill": {
         "n": 21,
-        "pass_at_1": 16,
-        "pass_at_1_pct": 76.2,
-        "pass_at_3": 20,
-        "pass_at_3_pct": 95.2,
-        "avg_attempts": 1.33,
-        "avg_wall_s_total": 554.1,
-        "avg_wall_s_final": 374.1,
-        "avg_in_tok_total": 337372.8,
-        "avg_in_tok_final": 256549.8,
-        "avg_out_tok_total": 32010.9,
-        "avg_out_tok_final": 24978.7,
-        "avg_cmds_total": 6.67,
-        "avg_cmds_final": 5.24,
-        "failed_tasks": [
-          "chair_4"
-        ]
+        "pass_at_1": 18,
+        "pass_at_1_pct": 85.7,
+        "pass_at_3": 21,
+        "pass_at_3_pct": 100.0,
+        "avg_attempts": 1.14,
+        "avg_wall_s_total": 499.8,
+        "avg_wall_s_final": 422.6,
+        "avg_in_tok_total": 228365.8,
+        "avg_in_tok_final": 186298.0,
+        "avg_out_tok_total": 29797.6,
+        "avg_out_tok_final": 26562.6,
+        "avg_cmds_total": 4.9,
+        "avg_cmds_final": 4.24,
+        "failed_tasks": []
       }
     },
     "dev": {
@@ -219,19 +210,19 @@
       },
       "with_skill": {
         "n": 10,
-        "pass_at_1": 8,
-        "pass_at_1_pct": 80.0,
+        "pass_at_1": 9,
+        "pass_at_1_pct": 90.0,
         "pass_at_3": 10,
         "pass_at_3_pct": 100.0,
-        "avg_attempts": 1.3,
-        "avg_wall_s_total": 566.3,
-        "avg_wall_s_final": 404.3,
-        "avg_in_tok_total": 360256.0,
-        "avg_in_tok_final": 345587.5,
-        "avg_out_tok_total": 26372.1,
-        "avg_out_tok_final": 23905.2,
-        "avg_cmds_total": 7.0,
-        "avg_cmds_final": 6.4,
+        "avg_attempts": 1.1,
+        "avg_wall_s_total": 470.3,
+        "avg_wall_s_final": 416.3,
+        "avg_in_tok_total": 320061.8,
+        "avg_in_tok_final": 285477.8,
+        "avg_out_tok_total": 28701.9,
+        "avg_out_tok_final": 25765.1,
+        "avg_cmds_total": 6.0,
+        "avg_cmds_final": 5.2,
         "failed_tasks": []
       }
     },
@@ -268,32 +259,29 @@
       },
       "with_skill": {
         "n": 96,
-        "pass_at_1": 86,
-        "pass_at_1_pct": 89.6,
-        "pass_at_3": 94,
-        "pass_at_3_pct": 97.9,
-        "avg_attempts": 1.14,
-        "avg_wall_s_total": 349.9,
-        "avg_wall_s_final": 276.8,
-        "avg_in_tok_total": 329096.8,
-        "avg_in_tok_final": 262970.4,
-        "avg_out_tok_total": 21121.4,
-        "avg_out_tok_final": 17161.5,
-        "avg_cmds_total": 6.75,
-        "avg_cmds_final": 5.43,
-        "failed_tasks": [
-          "chair_4",
-          "handle_comb"
-        ]
+        "pass_at_1": 91,
+        "pass_at_1_pct": 94.8,
+        "pass_at_3": 96,
+        "pass_at_3_pct": 100.0,
+        "avg_attempts": 1.07,
+        "avg_wall_s_total": 334.3,
+        "avg_wall_s_final": 294.9,
+        "avg_in_tok_total": 176245.9,
+        "avg_in_tok_final": 161352.0,
+        "avg_out_tok_total": 18456.0,
+        "avg_out_tok_final": 16891.8,
+        "avg_cmds_total": 4.15,
+        "avg_cmds_final": 3.85,
+        "failed_tasks": []
       }
     }
   },
   "paired": {
     "pass_at_1": {
       "both_pass": 53,
-      "skill_only_pass": 41,
+      "skill_only_pass": 47,
       "base_only_pass": 3,
-      "both_fail": 9,
+      "both_fail": 3,
       "skill_only_tasks": [
         "bookshelf",
         "business_card_holder",
@@ -312,6 +300,7 @@
         "comb_guard_sleeve_pla",
         "comb_sheet_metal_wallet",
         "comb_snap_handle_abs",
+        "handle_comb",
         "handless_comb",
         "laptop_stand_1",
         "over_the_door_hook",
@@ -319,50 +308,51 @@
         "pegboard_hex_table",
         "pegboard_slot",
         "plant_shelf",
-        "stool_bar_round",
         "stool_box_brace",
         "stool_cross_brace",
         "stool_inset_legs",
         "stool_low_round",
+        "stool_octagon",
         "stool_oval_apron",
+        "stool_pentagon_five_leg",
         "stool_rect_compact",
         "stool_round_tripod",
         "stool_splayed_round",
         "stool_tripod_bar",
         "table",
+        "toothbrush_holder",
         "vase",
         "vase_teardrop",
+        "vase_wave_petal",
+        "vase_wave_ripple",
         "vase_wave_scallop",
         "vase_wave_shell",
+        "vase_wave_twist",
         "wave_vase",
         "workbench"
       ],
       "base_only_tasks": [
-        "chair_3_double_back",
-        "stool",
-        "stool_tapered_legs"
+        "chair_3_stool",
+        "chair_3_wide_back",
+        "stool_hex"
       ],
       "both_fail_tasks": [
         "chair_2_rocker",
         "chair_4",
-        "handle_comb",
-        "stool_octagon",
-        "stool_pentagon_five_leg",
-        "toothbrush_holder",
-        "vase_wave_petal",
-        "vase_wave_ripple",
-        "vase_wave_twist"
+        "stool_bar_round"
       ]
     },
     "pass_at_3": {
       "both_pass": 93,
-      "skill_only_pass": 11,
+      "skill_only_pass": 13,
       "base_only_pass": 0,
-      "both_fail": 2,
+      "both_fail": 0,
       "skill_only_tasks": [
         "business_card_holder",
+        "chair_4",
         "cnc_table_square_side",
         "coat_rack",
+        "handle_comb",
         "laptop_stand_1",
         "over_the_door_hook",
         "stool_octagon",
@@ -373,10 +363,7 @@
         "vase_wave_twist"
       ],
       "base_only_tasks": [],
-      "both_fail_tasks": [
-        "chair_4",
-        "handle_comb"
-      ]
+      "both_fail_tasks": []
     }
   }
 }

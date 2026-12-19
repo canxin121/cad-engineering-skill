@@ -1,541 +1,116 @@
 # MUSE 106-Task 3-Column Visual Comparison Gallery (`deepseek-v4.1-flash-1214`)
 
-- **Model**: `deepseek-v4.1-flash-1214` (`fresh_pass@3_no_resume`)
-- **With-Skill Pass@3**: **104 / 106 (98.1%)** | **Pass@1**: **94 / 106 (88.7%)**
-- **Baseline Pass@3**: `93 / 106 (87.7%)` | **Pass@1**: `56 / 106 (52.8%)`
-- **Paired Win/Loss (Pass@3)**: Skill-Only Wins **11** | Both Pass `93` | Base-Only Wins `0` | Both Fail `2`
-- **Official MUSE 3-Stage Rubric Score (Judge: `deepseek-v4.1-flash-1214`)**: Single-Sample (`sample_1`): Baseline `59.3%` → **With-Skill `87.9%`** (Stage 2 OCCT: `63/106` → `94/106`) | Best-of-3 (`Pass@3`): Baseline `90.6%` → **With-Skill `97.3%`** (Stage 2 OCCT: `97/106` → `104/106`)
+- **Model**: `deepseek-v4.1-flash-1214` (up to 3 independent attempts, stopping on first pass)
+- **Official MUSE 3-Stage — 1st Attempt (Judge: `deepseek-v4.1-flash-1214`)**: Stage 1 Sandbox `65/106 → 103/106` | Stage 2 OCCT Valid `63/106 → 101/106` | **Official Final Score `59.3%` → `93.7%` (+34.4 pp)**
+- **Official MUSE 3-Stage — Up to 3 Attempts (Judge: `deepseek-v4.1-flash-1214`)**: Stage 1 Sandbox `97/106 → 106/106` | Stage 2 OCCT Valid `97/106 → 106/106` | **Official Final Score `90.6%` → `98.4%` (+7.8 pp)**
+- **Execution Efficiency (Base → Skill)**: Wall Time `657.3s → 347.1s` (**-47.2%**) | Input Tokens `1193.9k → 189.8k` (**-84.1%**) | Output Tokens `32,846 → 19,423` (**-40.9%**) | Shell Cmds `28.67 → 4.32` (**-84.9%**)
 - **Interactive Offline HTML Gallery**: Open `docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html` or top-level `docs/index.html`.
 
-| # | Task ID | Split | Mode | Parts | Baseline | With-Skill | Official Rubric | Actual BBox (mm) |
-| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1 | `bookshelf` | `dev` | `assembly` | 44/44 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `600.0 × 280.0 × 1200.0` |
-| 2 | `workbench` | `holdout` | `assembly` | 39/39 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `1200.0 × 600.0 × 864.0` |
-| 3 | `shoe_rack` | `holdout` | `assembly` | 38/38 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `600.0 × 280.0 × 500.0` |
-| 4 | `plant_shelf` | `holdout` | `assembly` | 36/36 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `630.0 × 310.0 × 750.0` |
-| 5 | `chair_3_double_back` | `dev` | `assembly` | 28/28 | PASS (att 1) | **PASS (att 3)** | `6/6` → **`6/6`** | `425.0 × 420.0 × 750.0` |
-| 6 | `chair_4` | `holdout` | `assembly` | 28/28 | FAIL (EXEC_TIMEOUT) | FAIL (INVALID_OCCT_SOLID) | `6/6` → **`0/6`** | `560.0 × 494.0 × 1015.4` |
-| 7 | `chair_3_tall` | `holdout` | `assembly` | 25/25 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `410.0 × 404.0 × 900.0` |
-| 8 | `chair_3` | `dev` | `assembly` | 24/24 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `400.0 × 400.0 × 609.0` |
-| 9 | `chair_3_kids` | `dev` | `assembly` | 24/24 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `322.0 × 316.0 × 440.0` |
-| 10 | `coat_rack` | `holdout` | `assembly` | 23/23 | FAIL (EXEC_TIMEOUT) | **PASS (att 1)** | `0/6` → **`6/6`** | `500.0 × 350.0 × 1700.0` |
-| 11 | `chair_3_wide_back` | `holdout` | `assembly` | 22/22 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `430.0 × 420.0 × 650.0` |
-| 12 | `over_the_door_hook` | `holdout` | `assembly` | 21/21 | FAIL (EXEC_TIMEOUT) | **PASS (att 1)** | `0/6` → **`6/6`** | `142.0 × 860.0 × 300.0` |
-| 13 | `chair_3_stool` | `holdout` | `assembly` | 20/20 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `410.0 × 400.0 × 450.0` |
-| 14 | `stool_bar_square` | `holdout` | `assembly` | 13/13 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `312.0 × 312.0 × 738.0` |
-| 15 | `stool_hex_bar` | `holdout` | `assembly` | 13/13 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `332.3 × 332.3 × 720.0` |
-| 16 | `stool_wide_splayed` | `holdout` | `assembly` | 13/13 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `360.0 × 360.0 × 448.0` |
-| 17 | `stool_octagon` | `holdout` | `assembly` | 11/11 | FAIL (INSUFFICIENT_STOOL_LEG_SPLAY) | **PASS (att 2)** | `6/6` → **`6/6`** | `352.0 × 352.0 × 464.0` |
-| 18 | `stool_pentagon_five_leg` | `holdout` | `assembly` | 11/11 | FAIL (INSUFFICIENT_STOOL_LEG_SPLAY) | **PASS (att 2)** | `6/6` → **`6/6`** | `373.2 × 356.2 × 463.0` |
-| 19 | `stool_tapered_legs` | `holdout` | `assembly` | 11/11 | PASS (att 1) | **PASS (att 2)** | `6/6` → **`6/6`** | `330.0 × 330.0 × 452.0` |
-| 20 | `chair_stretcher` | `holdout` | `assembly` | 10/10 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `420.0 × 400.0 × 860.0` |
-| 21 | `stool_tripod_bar` | `holdout` | `assembly` | 10/10 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `312.0 × 312.0 × 778.0` |
-| 22 | `chair3_stool_2` | `dev` | `assembly` | 9/9 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `350.0 × 350.0 × 780.0` |
-| 23 | `cnc_tv_stand_asym_media` | `holdout` | `assembly` | 9/9 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `1640.0 × 420.0 × 500.0` |
-| 24 | `cnc_tv_stand_storage_bench` | `holdout` | `assembly` | 9/9 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`5/6`** | `1440.0 × 420.0 × 560.0` |
-| 25 | `cnc_tv_stand_three_bay_console` | `holdout` | `assembly` | 9/9 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `1680.0 × 420.0 × 480.0` |
-| 26 | `stool_bar_round` | `holdout` | `assembly` | 9/9 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `320.0 × 320.0 × 760.0` |
-| 27 | `stool_box_brace` | `holdout` | `assembly` | 9/9 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `326.0 × 326.0 × 444.0` |
-| 28 | `stool_hex` | `holdout` | `assembly` | 9/9 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `368.0 × 368.0 × 454.0` |
-| 29 | `stool_inset_legs` | `holdout` | `assembly` | 9/9 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `320.0 × 320.0 × 436.0` |
-| 30 | `stool_low_round` | `holdout` | `assembly` | 9/9 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `372.0 × 372.0 × 320.0` |
-| 31 | `stool_oval_apron` | `holdout` | `assembly` | 9/9 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `380.0 × 292.0 × 450.0` |
-| 32 | `stool_rect_compact` | `holdout` | `assembly` | 9/9 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `320.0 × 250.0 × 378.0` |
-| 33 | `stool_splayed_round` | `holdout` | `assembly` | 9/9 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `352.0 × 352.0 × 465.0` |
-| 34 | `chair_cross` | `holdout` | `assembly` | 8/8 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `430.0 × 410.0 × 850.0` |
-| 35 | `chair_ladder` | `holdout` | `assembly` | 8/8 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `420.0 × 400.0 × 900.0` |
-| 36 | `chair_split_back` | `holdout` | `assembly` | 7/7 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `420.0 × 400.0 × 850.0` |
-| 37 | `cnc_table_workbench_wide` | `holdout` | `assembly` | 7/7 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `1800.0 × 760.0 × 760.0` |
-| 38 | `cnc_tv_stand_compact_console` | `holdout` | `assembly` | 7/7 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `1180.0 × 380.0 × 460.0` |
-| 39 | `cnc_tv_stand_low_two_bay` | `holdout` | `assembly` | 7/7 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `1380.0 × 400.0 × 460.0` |
-| 40 | `stool_cross_brace` | `holdout` | `assembly` | 7/7 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `330.0 × 330.0 × 456.0` |
-| 41 | `stool_round_tripod` | `holdout` | `assembly` | 7/7 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `344.0 × 344.0 × 454.0` |
-| 42 | `stool_splayed_square` | `holdout` | `assembly` | 7/7 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `320.0 × 320.0 × 446.0` |
-| 43 | `chair` | `dev` | `assembly` | 6/6 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `400.0 × 400.0 × 880.0` |
-| 44 | `cnc_tv_stand_gallery` | `holdout` | `assembly` | 6/6 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `1720.0 × 420.0 × 440.0` |
-| 45 | `pen_holder_glue_double_caddy` | `holdout` | `assembly` | 6/6 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `126.0 × 78.0 × 112.0` |
-| 46 | `pen_holder_tab_frame_square` | `holdout` | `assembly` | 6/6 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `86.0 × 86.0 × 122.0` |
-| 47 | `pen_holder_tab_front_scoop` | `holdout` | `assembly` | 6/6 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `92.0 × 82.0 × 122.0` |
-| 48 | `cnc_shoe_rack_narrow_three_tier` | `holdout` | `assembly` | 5/5 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `640.0 × 290.0 × 720.0` |
-| 49 | `cnc_table_square_side` | `holdout` | `assembly` | 5/5 | FAIL (EXEC_TIMEOUT) | **PASS (att 1)** | `0/6` → **`6/6`** | `620.0 × 620.0 × 560.0` |
-| 50 | `cnc_table_study_shelf` | `holdout` | `assembly` | 5/5 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `1360.0 × 660.0 × 742.0` |
-| 51 | `cnc_table_writing_desk` | `holdout` | `assembly` | 5/5 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `1280.0 × 620.0 × 742.0` |
-| 52 | `cnc_tv_stand_soundbar_low` | `holdout` | `assembly` | 5/5 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `1500.0 × 360.0 × 380.0` |
-| 53 | `laptop_stand_2` | `holdout` | `assembly` | 5/5 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `800.0 × 800.0 × 347.0` |
-| 54 | `pen_holder_glue_square_scoop` | `holdout` | `assembly` | 5/5 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `84.0 × 84.0 × 116.0` |
-| 55 | `pen_holder_glue_window_box` | `holdout` | `assembly` | 5/5 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `92.0 × 76.0 × 118.0` |
-| 56 | `stool` | `holdout` | `assembly` | 5/5 | PASS (att 1) | **PASS (att 2)** | `6/6` → **`6/6`** | `500.0 × 500.0 × 415.0` |
-| 57 | `table` | `holdout` | `assembly` | 5/5 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `1280.0 × 880.0 × 820.0` |
-| 58 | `cnc_shoe_rack_compact_two_tier` | `holdout` | `assembly` | 4/4 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `720.0 × 300.0 × 420.0` |
-| 59 | `cnc_table_dining_trestle` | `holdout` | `assembly` | 4/4 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `1600.0 × 820.0 × 750.0` |
-| 60 | `pegboard_hex_table` | `holdout` | `assembly` | 4/4 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`4/6`** | `400.0 × 346.4 × 308.0` |
-| 61 | `laptop_stand_1` | `holdout` | `assembly` | 3/3 | FAIL (EXEC_TIMEOUT) | **PASS (att 1)** | `0/6` → **`6/6`** | `30.0 × 200.0 × 85.0` |
-| 62 | `chair_2` | `dev` | `assembly` | 2/2 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `420.0 × 611.3 × 898.0` |
-| 63 | `chair_2_rocker` | `dev` | `assembly` | 2/2 | PASS (att 2) | **PASS (att 2)** | `6/6` → **`6/6`** | `651.7 × 460.0 × 871.1` |
-| 64 | `chair_2_stool` | `dev` | `assembly` | 2/2 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `490.0 × 400.0 × 400.0` |
-| 65 | `comb_bonded_backing_timber` | `holdout` | `assembly` | 2/2 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `213.0 × 58.0 × 4.0` |
-| 66 | `comb_guard_sleeve_pla` | `holdout` | `assembly` | 2/2 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `180.0 × 31.0 × 8.0` |
-| 67 | `comb_snap_handle_abs` | `holdout` | `assembly` | 2/2 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `209.7 × 38.0 × 6.0` |
-| 68 | `pegboard_hex_stand` | `holdout` | `assembly` | 2/2 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `400.0 × 120.0 × 366.4` |
-| 69 | `pegboard_stand` | `holdout` | `assembly` | 2/2 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `400.0 × 120.0 × 520.0` |
-| 70 | `business_card_holder` | `dev` | `single` | 1/1 | FAIL (EXEC_TIMEOUT) | **PASS (att 1)** | `0/6` → **`6/6`** | `104.0 × 20.0 × 25.0` |
-| 71 | `comb_sheet_metal_wallet` | `holdout` | `single` | 1/1 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `85.0 × 54.0 × 1.2` |
-| 72 | `comb_wide_detangler_pla` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`4/6`** | `119.6 × 47.0 × 4.5` |
-| 73 | `fluted_pen_holder` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `74.0 × 74.0 × 96.0` |
-| 74 | `handle_comb` | `holdout` | `single` | None/1 | FAIL (EXEC_TIMEOUT) | FAIL (EXEC_TIMEOUT) | `0/6` → **`0/6`** | `0.0 × 0.0 × 0.0` |
-| 75 | `handless_comb` | `holdout` | `single` | 1/1 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `3.0 × 35.0 × 65.0` |
-| 76 | `pegboard` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `600.0 × 400.0 × 5.0` |
-| 77 | `pegboard_circle` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `400.0 × 400.0 × 5.0` |
-| 78 | `pegboard_frame` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `500.0 × 500.0 × 15.0` |
-| 79 | `pegboard_hex_board` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `400.0 × 346.4 × 5.0` |
-| 80 | `pegboard_slot` | `holdout` | `single` | 1/1 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `600.0 × 400.0 × 5.0` |
-| 81 | `pegboard_tray` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `600.0 × 400.0 × 25.0` |
-| 82 | `pen_holder` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `100.0 × 100.0 × 150.0` |
-| 83 | `pen_holder_print_fluted_square` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `86.0 × 86.0 × 116.0` |
-| 84 | `pen_holder_print_round_ribbed` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `86.0 × 86.0 × 118.0` |
-| 85 | `pen_holder_print_tri_cluster` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `88.0 × 83.4 × 108.0` |
-| 86 | `toothbrush_holder` | `holdout` | `single` | 1/1 | FAIL (EXEC_TIMEOUT) | **PASS (att 3)** | `0/6` → **`6/6`** | `200.0 × 100.0 × 80.0` |
-| 87 | `vase` | `holdout` | `single` | 1/1 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `74.6 × 74.6 × 177.0` |
-| 88 | `vase_amphora_soft` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `80.2 × 80.2 × 234.0` |
-| 89 | `vase_bell_short` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `104.0 × 104.0 × 168.0` |
-| 90 | `vase_bottle_round` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `88.0 × 88.0 × 248.0` |
-| 91 | `vase_bowl_low` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `116.0 × 116.0 × 142.0` |
-| 92 | `vase_bud_slim` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `76.0 × 76.0 × 208.0` |
-| 93 | `vase_column_neck` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `72.0 × 72.0 × 258.0` |
-| 94 | `vase_gourd_tall` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `84.0 × 84.0 × 236.0` |
-| 95 | `vase_lantern_soft` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `100.0 × 100.0 × 196.0` |
-| 96 | `vase_teardrop` | `holdout` | `single` | 1/1 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `96.0 × 96.0 × 220.0` |
-| 97 | `vase_urn_classic` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `92.0 × 92.0 × 226.0` |
-| 98 | `vase_wave_blossom` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `85.1 × 84.8 × 202.0` |
-| 99 | `vase_wave_dune` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `105.0 × 105.0 × 188.0` |
-| 100 | `vase_wave_fluted` | `holdout` | `single` | 1/1 | PASS (att 1) | **PASS (att 1)** | `6/6` → **`6/6`** | `92.6 × 92.6 × 214.0` |
-| 101 | `vase_wave_petal` | `holdout` | `single` | 1/1 | FAIL (SYNTAX_ERROR) | **PASS (att 2)** | `0/6` → **`6/6`** | `87.5 × 88.4 × 214.0` |
-| 102 | `vase_wave_ripple` | `holdout` | `single` | 1/1 | FAIL (SYNTAX_ERROR) | **PASS (att 2)** | `0/6` → **`6/6`** | `82.4 × 82.3 × 226.0` |
-| 103 | `vase_wave_scallop` | `holdout` | `single` | 1/1 | PASS (att 3) | **PASS (att 1)** | `6/6` → **`6/6`** | `89.8 × 90.6 × 206.0` |
-| 104 | `vase_wave_shell` | `holdout` | `single` | 1/1 | PASS (att 2) | **PASS (att 1)** | `6/6` → **`6/6`** | `95.0 × 95.1 × 212.0` |
-| 105 | `vase_wave_twist` | `holdout` | `single` | 1/1 | FAIL (SCRIPT_EXEC_ERROR) | **PASS (att 2)** | `6/6` → **`6/6`** | `100.8 × 99.9 × 230.0` |
-| 106 | `wave_vase` | `holdout` | `single` | 1/1 | PASS (att 2) | **PASS (att 1)** | `0/6` → **`6/6`** | `189.6 × 189.6 × 250.0` |
-
-## 1. `bookshelf` (44 parts — Both Pass)
-
-![bookshelf](comparisons/compare_bookshelf.png)
-
-## 2. `workbench` (39 parts — Both Pass)
-
-![workbench](comparisons/compare_workbench.png)
-
-## 3. `shoe_rack` (38 parts — Both Pass)
-
-![shoe_rack](comparisons/compare_shoe_rack.png)
-
-## 4. `plant_shelf` (36 parts — Both Pass)
-
-![plant_shelf](comparisons/compare_plant_shelf.png)
-
-## 5. `chair_3_double_back` (28 parts — Both Pass)
-
-![chair_3_double_back](comparisons/compare_chair_3_double_back.png)
-
-## 6. `chair_4` (28 parts — Fail)
-
-![chair_4](comparisons/compare_chair_4.png)
-
-## 7. `chair_3_tall` (25 parts — Both Pass)
-
-![chair_3_tall](comparisons/compare_chair_3_tall.png)
-
-## 8. `chair_3` (24 parts — Both Pass)
-
-![chair_3](comparisons/compare_chair_3.png)
-
-## 9. `chair_3_kids` (24 parts — Both Pass)
-
-![chair_3_kids](comparisons/compare_chair_3_kids.png)
-
-## 10. `coat_rack` (23 parts — Skill-Only Win)
-
-![coat_rack](comparisons/compare_coat_rack.png)
-
-## 11. `chair_3_wide_back` (22 parts — Both Pass)
-
-![chair_3_wide_back](comparisons/compare_chair_3_wide_back.png)
-
-## 12. `over_the_door_hook` (21 parts — Skill-Only Win)
-
-![over_the_door_hook](comparisons/compare_over_the_door_hook.png)
-
-## 13. `chair_3_stool` (20 parts — Both Pass)
-
-![chair_3_stool](comparisons/compare_chair_3_stool.png)
-
-## 14. `stool_bar_square` (13 parts — Both Pass)
-
-![stool_bar_square](comparisons/compare_stool_bar_square.png)
-
-## 15. `stool_hex_bar` (13 parts — Both Pass)
-
-![stool_hex_bar](comparisons/compare_stool_hex_bar.png)
-
-## 16. `stool_wide_splayed` (13 parts — Both Pass)
-
-![stool_wide_splayed](comparisons/compare_stool_wide_splayed.png)
-
-## 17. `stool_octagon` (11 parts — Skill-Only Win)
-
-![stool_octagon](comparisons/compare_stool_octagon.png)
-
-## 18. `stool_pentagon_five_leg` (11 parts — Skill-Only Win)
-
-![stool_pentagon_five_leg](comparisons/compare_stool_pentagon_five_leg.png)
-
-## 19. `stool_tapered_legs` (11 parts — Both Pass)
-
-![stool_tapered_legs](comparisons/compare_stool_tapered_legs.png)
-
-## 20. `chair_stretcher` (10 parts — Both Pass)
-
-![chair_stretcher](comparisons/compare_chair_stretcher.png)
-
-## 21. `stool_tripod_bar` (10 parts — Both Pass)
-
-![stool_tripod_bar](comparisons/compare_stool_tripod_bar.png)
-
-## 22. `chair3_stool_2` (9 parts — Both Pass)
-
-![chair3_stool_2](comparisons/compare_chair3_stool_2.png)
-
-## 23. `cnc_tv_stand_asym_media` (9 parts — Both Pass)
-
-![cnc_tv_stand_asym_media](comparisons/compare_cnc_tv_stand_asym_media.png)
-
-## 24. `cnc_tv_stand_storage_bench` (9 parts — Both Pass)
-
-![cnc_tv_stand_storage_bench](comparisons/compare_cnc_tv_stand_storage_bench.png)
-
-## 25. `cnc_tv_stand_three_bay_console` (9 parts — Both Pass)
-
-![cnc_tv_stand_three_bay_console](comparisons/compare_cnc_tv_stand_three_bay_console.png)
-
-## 26. `stool_bar_round` (9 parts — Both Pass)
-
-![stool_bar_round](comparisons/compare_stool_bar_round.png)
-
-## 27. `stool_box_brace` (9 parts — Both Pass)
-
-![stool_box_brace](comparisons/compare_stool_box_brace.png)
-
-## 28. `stool_hex` (9 parts — Both Pass)
-
-![stool_hex](comparisons/compare_stool_hex.png)
-
-## 29. `stool_inset_legs` (9 parts — Both Pass)
-
-![stool_inset_legs](comparisons/compare_stool_inset_legs.png)
-
-## 30. `stool_low_round` (9 parts — Both Pass)
-
-![stool_low_round](comparisons/compare_stool_low_round.png)
-
-## 31. `stool_oval_apron` (9 parts — Both Pass)
-
-![stool_oval_apron](comparisons/compare_stool_oval_apron.png)
-
-## 32. `stool_rect_compact` (9 parts — Both Pass)
-
-![stool_rect_compact](comparisons/compare_stool_rect_compact.png)
-
-## 33. `stool_splayed_round` (9 parts — Both Pass)
-
-![stool_splayed_round](comparisons/compare_stool_splayed_round.png)
-
-## 34. `chair_cross` (8 parts — Both Pass)
-
-![chair_cross](comparisons/compare_chair_cross.png)
-
-## 35. `chair_ladder` (8 parts — Both Pass)
-
-![chair_ladder](comparisons/compare_chair_ladder.png)
-
-## 36. `chair_split_back` (7 parts — Both Pass)
-
-![chair_split_back](comparisons/compare_chair_split_back.png)
-
-## 37. `cnc_table_workbench_wide` (7 parts — Both Pass)
-
-![cnc_table_workbench_wide](comparisons/compare_cnc_table_workbench_wide.png)
-
-## 38. `cnc_tv_stand_compact_console` (7 parts — Both Pass)
-
-![cnc_tv_stand_compact_console](comparisons/compare_cnc_tv_stand_compact_console.png)
-
-## 39. `cnc_tv_stand_low_two_bay` (7 parts — Both Pass)
-
-![cnc_tv_stand_low_two_bay](comparisons/compare_cnc_tv_stand_low_two_bay.png)
-
-## 40. `stool_cross_brace` (7 parts — Both Pass)
-
-![stool_cross_brace](comparisons/compare_stool_cross_brace.png)
-
-## 41. `stool_round_tripod` (7 parts — Both Pass)
-
-![stool_round_tripod](comparisons/compare_stool_round_tripod.png)
-
-## 42. `stool_splayed_square` (7 parts — Both Pass)
-
-![stool_splayed_square](comparisons/compare_stool_splayed_square.png)
-
-## 43. `chair` (6 parts — Both Pass)
-
-![chair](comparisons/compare_chair.png)
-
-## 44. `cnc_tv_stand_gallery` (6 parts — Both Pass)
-
-![cnc_tv_stand_gallery](comparisons/compare_cnc_tv_stand_gallery.png)
-
-## 45. `pen_holder_glue_double_caddy` (6 parts — Both Pass)
-
-![pen_holder_glue_double_caddy](comparisons/compare_pen_holder_glue_double_caddy.png)
-
-## 46. `pen_holder_tab_frame_square` (6 parts — Both Pass)
-
-![pen_holder_tab_frame_square](comparisons/compare_pen_holder_tab_frame_square.png)
-
-## 47. `pen_holder_tab_front_scoop` (6 parts — Both Pass)
-
-![pen_holder_tab_front_scoop](comparisons/compare_pen_holder_tab_front_scoop.png)
-
-## 48. `cnc_shoe_rack_narrow_three_tier` (5 parts — Both Pass)
-
-![cnc_shoe_rack_narrow_three_tier](comparisons/compare_cnc_shoe_rack_narrow_three_tier.png)
-
-## 49. `cnc_table_square_side` (5 parts — Skill-Only Win)
-
-![cnc_table_square_side](comparisons/compare_cnc_table_square_side.png)
-
-## 50. `cnc_table_study_shelf` (5 parts — Both Pass)
-
-![cnc_table_study_shelf](comparisons/compare_cnc_table_study_shelf.png)
-
-## 51. `cnc_table_writing_desk` (5 parts — Both Pass)
-
-![cnc_table_writing_desk](comparisons/compare_cnc_table_writing_desk.png)
-
-## 52. `cnc_tv_stand_soundbar_low` (5 parts — Both Pass)
-
-![cnc_tv_stand_soundbar_low](comparisons/compare_cnc_tv_stand_soundbar_low.png)
-
-## 53. `laptop_stand_2` (5 parts — Both Pass)
-
-![laptop_stand_2](comparisons/compare_laptop_stand_2.png)
-
-## 54. `pen_holder_glue_square_scoop` (5 parts — Both Pass)
-
-![pen_holder_glue_square_scoop](comparisons/compare_pen_holder_glue_square_scoop.png)
-
-## 55. `pen_holder_glue_window_box` (5 parts — Both Pass)
-
-![pen_holder_glue_window_box](comparisons/compare_pen_holder_glue_window_box.png)
-
-## 56. `stool` (5 parts — Both Pass)
-
-![stool](comparisons/compare_stool.png)
-
-## 57. `table` (5 parts — Both Pass)
-
-![table](comparisons/compare_table.png)
-
-## 58. `cnc_shoe_rack_compact_two_tier` (4 parts — Both Pass)
-
-![cnc_shoe_rack_compact_two_tier](comparisons/compare_cnc_shoe_rack_compact_two_tier.png)
-
-## 59. `cnc_table_dining_trestle` (4 parts — Both Pass)
-
-![cnc_table_dining_trestle](comparisons/compare_cnc_table_dining_trestle.png)
-
-## 60. `pegboard_hex_table` (4 parts — Both Pass)
-
-![pegboard_hex_table](comparisons/compare_pegboard_hex_table.png)
-
-## 61. `laptop_stand_1` (3 parts — Skill-Only Win)
-
-![laptop_stand_1](comparisons/compare_laptop_stand_1.png)
-
-## 62. `chair_2` (2 parts — Both Pass)
-
-![chair_2](comparisons/compare_chair_2.png)
-
-## 63. `chair_2_rocker` (2 parts — Both Pass)
-
-![chair_2_rocker](comparisons/compare_chair_2_rocker.png)
-
-## 64. `chair_2_stool` (2 parts — Both Pass)
-
-![chair_2_stool](comparisons/compare_chair_2_stool.png)
-
-## 65. `comb_bonded_backing_timber` (2 parts — Both Pass)
-
-![comb_bonded_backing_timber](comparisons/compare_comb_bonded_backing_timber.png)
-
-## 66. `comb_guard_sleeve_pla` (2 parts — Both Pass)
-
-![comb_guard_sleeve_pla](comparisons/compare_comb_guard_sleeve_pla.png)
-
-## 67. `comb_snap_handle_abs` (2 parts — Both Pass)
-
-![comb_snap_handle_abs](comparisons/compare_comb_snap_handle_abs.png)
-
-## 68. `pegboard_hex_stand` (2 parts — Both Pass)
-
-![pegboard_hex_stand](comparisons/compare_pegboard_hex_stand.png)
-
-## 69. `pegboard_stand` (2 parts — Both Pass)
-
-![pegboard_stand](comparisons/compare_pegboard_stand.png)
-
-## 70. `business_card_holder` (1 part — Skill-Only Win)
-
-![business_card_holder](comparisons/compare_business_card_holder.png)
-
-## 71. `comb_sheet_metal_wallet` (1 part — Both Pass)
-
-![comb_sheet_metal_wallet](comparisons/compare_comb_sheet_metal_wallet.png)
-
-## 72. `comb_wide_detangler_pla` (1 part — Both Pass)
-
-![comb_wide_detangler_pla](comparisons/compare_comb_wide_detangler_pla.png)
-
-## 73. `fluted_pen_holder` (1 part — Both Pass)
-
-![fluted_pen_holder](comparisons/compare_fluted_pen_holder.png)
-
-## 74. `handle_comb` (1 part — Fail)
-
-![handle_comb](comparisons/compare_handle_comb.png)
-
-## 75. `handless_comb` (1 part — Both Pass)
-
-![handless_comb](comparisons/compare_handless_comb.png)
-
-## 76. `pegboard` (1 part — Both Pass)
-
-![pegboard](comparisons/compare_pegboard.png)
-
-## 77. `pegboard_circle` (1 part — Both Pass)
-
-![pegboard_circle](comparisons/compare_pegboard_circle.png)
-
-## 78. `pegboard_frame` (1 part — Both Pass)
-
-![pegboard_frame](comparisons/compare_pegboard_frame.png)
-
-## 79. `pegboard_hex_board` (1 part — Both Pass)
-
-![pegboard_hex_board](comparisons/compare_pegboard_hex_board.png)
-
-## 80. `pegboard_slot` (1 part — Both Pass)
-
-![pegboard_slot](comparisons/compare_pegboard_slot.png)
-
-## 81. `pegboard_tray` (1 part — Both Pass)
-
-![pegboard_tray](comparisons/compare_pegboard_tray.png)
-
-## 82. `pen_holder` (1 part — Both Pass)
-
-![pen_holder](comparisons/compare_pen_holder.png)
-
-## 83. `pen_holder_print_fluted_square` (1 part — Both Pass)
-
-![pen_holder_print_fluted_square](comparisons/compare_pen_holder_print_fluted_square.png)
-
-## 84. `pen_holder_print_round_ribbed` (1 part — Both Pass)
-
-![pen_holder_print_round_ribbed](comparisons/compare_pen_holder_print_round_ribbed.png)
-
-## 85. `pen_holder_print_tri_cluster` (1 part — Both Pass)
-
-![pen_holder_print_tri_cluster](comparisons/compare_pen_holder_print_tri_cluster.png)
-
-## 86. `toothbrush_holder` (1 part — Skill-Only Win)
-
-![toothbrush_holder](comparisons/compare_toothbrush_holder.png)
-
-## 87. `vase` (1 part — Both Pass)
-
-![vase](comparisons/compare_vase.png)
-
-## 88. `vase_amphora_soft` (1 part — Both Pass)
-
-![vase_amphora_soft](comparisons/compare_vase_amphora_soft.png)
-
-## 89. `vase_bell_short` (1 part — Both Pass)
-
-![vase_bell_short](comparisons/compare_vase_bell_short.png)
-
-## 90. `vase_bottle_round` (1 part — Both Pass)
-
-![vase_bottle_round](comparisons/compare_vase_bottle_round.png)
-
-## 91. `vase_bowl_low` (1 part — Both Pass)
-
-![vase_bowl_low](comparisons/compare_vase_bowl_low.png)
-
-## 92. `vase_bud_slim` (1 part — Both Pass)
-
-![vase_bud_slim](comparisons/compare_vase_bud_slim.png)
-
-## 93. `vase_column_neck` (1 part — Both Pass)
-
-![vase_column_neck](comparisons/compare_vase_column_neck.png)
-
-## 94. `vase_gourd_tall` (1 part — Both Pass)
-
-![vase_gourd_tall](comparisons/compare_vase_gourd_tall.png)
-
-## 95. `vase_lantern_soft` (1 part — Both Pass)
-
-![vase_lantern_soft](comparisons/compare_vase_lantern_soft.png)
-
-## 96. `vase_teardrop` (1 part — Both Pass)
-
-![vase_teardrop](comparisons/compare_vase_teardrop.png)
-
-## 97. `vase_urn_classic` (1 part — Both Pass)
-
-![vase_urn_classic](comparisons/compare_vase_urn_classic.png)
-
-## 98. `vase_wave_blossom` (1 part — Both Pass)
-
-![vase_wave_blossom](comparisons/compare_vase_wave_blossom.png)
-
-## 99. `vase_wave_dune` (1 part — Both Pass)
-
-![vase_wave_dune](comparisons/compare_vase_wave_dune.png)
-
-## 100. `vase_wave_fluted` (1 part — Both Pass)
-
-![vase_wave_fluted](comparisons/compare_vase_wave_fluted.png)
-
-## 101. `vase_wave_petal` (1 part — Skill-Only Win)
-
-![vase_wave_petal](comparisons/compare_vase_wave_petal.png)
-
-## 102. `vase_wave_ripple` (1 part — Skill-Only Win)
-
-![vase_wave_ripple](comparisons/compare_vase_wave_ripple.png)
-
-## 103. `vase_wave_scallop` (1 part — Both Pass)
-
-![vase_wave_scallop](comparisons/compare_vase_wave_scallop.png)
-
-## 104. `vase_wave_shell` (1 part — Both Pass)
-
-![vase_wave_shell](comparisons/compare_vase_wave_shell.png)
-
-## 105. `vase_wave_twist` (1 part — Skill-Only Win)
-
-![vase_wave_twist](comparisons/compare_vase_wave_twist.png)
-
-## 106. `wave_vase` (1 part — Both Pass)
-
-![wave_vase](comparisons/compare_wave_vase.png)
+| # | Task ID | Split | Parts | Stage 2 OCCT (Base → Skill) | Official Rubric (`1-Try`) | Official Rubric (`≤3-Try`) | Wall Time (Base → Skill) | Input Tok (Base → Skill) | Actual BBox (mm) |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | [`bookshelf`](comparisons/compare_bookshelf.png) | dev | 44 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `700s → 298s` | `1471k → 185k` | `600.0 × 280.0 × 1200.0` |
+| 2 | [`workbench`](comparisons/compare_workbench.png) | holdout | 39 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `996s → 540s` | `1569k → 139k` | `1200.0 × 600.0 × 864.0` |
+| 3 | [`shoe_rack`](comparisons/compare_shoe_rack.png) | holdout | 38 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `484s → 327s` | `363k → 299k` | `600.0 × 280.0 × 500.0` |
+| 4 | [`plant_shelf`](comparisons/compare_plant_shelf.png) | holdout | 36 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `601s → 203s` | `388k → 109k` | `630.0 × 310.0 × 750.0` |
+| 5 | [`chair_3_double_back`](comparisons/compare_chair_3_double_back.png) | dev | 28 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `269s → 464s` | `730k → 185k` | `425.0 × 420.0 × 750.0` |
+| 6 | [`chair_4`](comparisons/compare_chair_4.png) | holdout | 28 | `PASS` → **`PASS`** | `0/6` → **`0/6`** | `6/6` → **`6/6`** | `1620s → 1047s` | `2246k → 800k` | `560.0 × 493.9 × 1015.2` |
+| 7 | [`chair_3_tall`](comparisons/compare_chair_3_tall.png) | holdout | 25 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `379s → 372s` | `586k → 210k` | `410.0 × 404.0 × 900.0` |
+| 8 | [`chair_3`](comparisons/compare_chair_3.png) | dev | 24 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `94s → 477s` | `161k → 142k` | `400.0 × 400.0 × 609.0` |
+| 9 | [`chair_3_kids`](comparisons/compare_chair_3_kids.png) | dev | 24 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `292s → 540s` | `372k → 452k` | `322.0 × 316.0 × 440.0` |
+| 10 | [`coat_rack`](comparisons/compare_coat_rack.png) | holdout | 23 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 276s` | `3534k → 159k` | `530.0 × 360.0 × 1700.0` |
+| 11 | [`chair_3_wide_back`](comparisons/compare_chair_3_wide_back.png) | holdout | 22 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `230s → 863s` | `426k → 356k` | `430.0 × 420.0 × 650.0` |
+| 12 | [`over_the_door_hook`](comparisons/compare_over_the_door_hook.png) | holdout | 21 | `FAIL` → **`PASS`** | `0/6` → **`1/6`** | `0/6` → **`1/6`** | `1620s → 437s` | `2722k → 193k` | `142.0 × 860.0 × 300.0` |
+| 13 | [`chair_3_stool`](comparisons/compare_chair_3_stool.png) | holdout | 20 | `PASS` → **`PASS`** | `6/6` → **`0/6`** | `6/6` → **`6/6`** | `540s → 1006s` | `1290k → 101k` | `410.0 × 400.0 × 450.0` |
+| 14 | [`stool_bar_square`](comparisons/compare_stool_bar_square.png) | holdout | 13 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `213s → 300s` | `330k → 110k` | `312.0 × 312.0 × 738.0` |
+| 15 | [`stool_hex_bar`](comparisons/compare_stool_hex_bar.png) | holdout | 13 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `182s → 462s` | `588k → 258k` | `344.0 × 344.0 × 720.0` |
+| 16 | [`stool_wide_splayed`](comparisons/compare_stool_wide_splayed.png) | holdout | 13 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `190s → 443s` | `372k → 109k` | `360.0 × 360.0 × 448.0` |
+| 17 | [`stool_octagon`](comparisons/compare_stool_octagon.png) | holdout | 11 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1197s → 507s` | `2048k → 135k` | `352.0 × 352.0 × 464.0` |
+| 18 | [`stool_pentagon_five_leg`](comparisons/compare_stool_pentagon_five_leg.png) | holdout | 11 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1473s → 540s` | `3445k → 123k` | `347.3 × 347.3 × 463.0` |
+| 19 | [`stool_tapered_legs`](comparisons/compare_stool_tapered_legs.png) | holdout | 11 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `540s → 540s` | `871k → 448k` | `330.0 × 330.0 × 452.0` |
+| 20 | [`chair_stretcher`](comparisons/compare_chair_stretcher.png) | holdout | 10 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `236s → 312s` | `177k → 112k` | `420.0 × 400.0 × 860.0` |
+| 21 | [`stool_tripod_bar`](comparisons/compare_stool_tripod_bar.png) | holdout | 10 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `637s → 541s` | `1091k → 169k` | `312.0 × 312.0 × 778.0` |
+| 22 | [`chair3_stool_2`](comparisons/compare_chair3_stool_2.png) | dev | 9 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `312s → 346s` | `342k → 310k` | `350.0 × 350.0 × 780.0` |
+| 23 | [`cnc_tv_stand_asym_media`](comparisons/compare_cnc_tv_stand_asym_media.png) | holdout | 9 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `382s → 279s` | `248k → 114k` | `1640.0 × 420.0 × 500.0` |
+| 24 | [`cnc_tv_stand_storage_bench`](comparisons/compare_cnc_tv_stand_storage_bench.png) | holdout | 9 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `110s → 263s` | `64k → 90k` | `1440.0 × 420.0 × 560.0` |
+| 25 | [`cnc_tv_stand_three_bay_console`](comparisons/compare_cnc_tv_stand_three_bay_console.png) | holdout | 9 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `294s → 258s` | `155k → 88k` | `1680.0 × 420.0 × 480.0` |
+| 26 | [`stool_bar_round`](comparisons/compare_stool_bar_round.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`0/6`** | `6/6` → **`6/6`** | `828s → 1538s` | `414k → 648k` | `320.0 × 320.0 × 760.0` |
+| 27 | [`stool_box_brace`](comparisons/compare_stool_box_brace.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `686s → 434s` | `1754k → 103k` | `326.0 × 326.0 × 444.0` |
+| 28 | [`stool_hex`](comparisons/compare_stool_hex.png) | holdout | 9 | `PASS` → **`PASS`** | `6/6` → **`0/6`** | `6/6` → **`6/6`** | `540s → 1587s` | `976k → 371k` | `355.5 × 355.5 × 454.0` |
+| 29 | [`stool_inset_legs`](comparisons/compare_stool_inset_legs.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1367s → 239s` | `1882k → 88k` | `320.0 × 320.0 × 436.0` |
+| 30 | [`stool_low_round`](comparisons/compare_stool_low_round.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1395s → 340s` | `4565k → 218k` | `372.0 × 372.0 × 320.0` |
+| 31 | [`stool_oval_apron`](comparisons/compare_stool_oval_apron.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1184s → 228s` | `1390k → 89k` | `380.0 × 292.0 × 450.0` |
+| 32 | [`stool_rect_compact`](comparisons/compare_stool_rect_compact.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1405s → 275s` | `3212k → 130k` | `320.0 × 250.0 × 378.0` |
+| 33 | [`stool_splayed_round`](comparisons/compare_stool_splayed_round.png) | holdout | 9 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1216s → 505s` | `1520k → 133k` | `352.0 × 352.0 × 465.0` |
+| 34 | [`chair_cross`](comparisons/compare_chair_cross.png) | holdout | 8 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `211s → 201s` | `170k → 89k` | `430.0 × 410.0 × 850.0` |
+| 35 | [`chair_ladder`](comparisons/compare_chair_ladder.png) | holdout | 8 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `514s → 194s` | `697k → 109k` | `420.0 × 400.0 × 900.0` |
+| 36 | [`chair_split_back`](comparisons/compare_chair_split_back.png) | holdout | 7 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `319s → 210s` | `913k → 193k` | `420.0 × 400.0 × 850.0` |
+| 37 | [`cnc_table_workbench_wide`](comparisons/compare_cnc_table_workbench_wide.png) | holdout | 7 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `673s → 321s` | `1620k → 138k` | `1800.0 × 760.0 × 760.0` |
+| 38 | [`cnc_tv_stand_compact_console`](comparisons/compare_cnc_tv_stand_compact_console.png) | holdout | 7 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `95s → 279s` | `134k → 93k` | `1180.0 × 380.0 × 460.0` |
+| 39 | [`cnc_tv_stand_low_two_bay`](comparisons/compare_cnc_tv_stand_low_two_bay.png) | holdout | 7 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `358s → 209s` | `344k → 89k` | `1380.0 × 400.0 × 460.0` |
+| 40 | [`stool_cross_brace`](comparisons/compare_stool_cross_brace.png) | holdout | 7 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `645s → 416s` | `1709k → 235k` | `330.0 × 330.0 × 456.0` |
+| 41 | [`stool_round_tripod`](comparisons/compare_stool_round_tripod.png) | holdout | 7 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1021s → 412s` | `3237k → 171k` | `344.0 × 344.0 × 454.0` |
+| 42 | [`stool_splayed_square`](comparisons/compare_stool_splayed_square.png) | holdout | 7 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `540s → 540s` | `1724k → 744k` | `320.0 × 320.0 × 446.0` |
+| 43 | [`chair`](comparisons/compare_chair.png) | dev | 6 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `254s → 154s` | `297k → 124k` | `400.0 × 400.0 × 880.0` |
+| 44 | [`cnc_tv_stand_gallery`](comparisons/compare_cnc_tv_stand_gallery.png) | holdout | 6 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `86s → 146s` | `95k → 87k` | `1720.0 × 420.0 × 440.0` |
+| 45 | [`pen_holder_glue_double_caddy`](comparisons/compare_pen_holder_glue_double_caddy.png) | holdout | 6 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `173s → 56s` | `445k → 84k` | `126.0 × 78.0 × 112.0` |
+| 46 | [`pen_holder_tab_frame_square`](comparisons/compare_pen_holder_tab_frame_square.png) | holdout | 6 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `479s → 291s` | `592k → 150k` | `86.0 × 86.0 × 122.0` |
+| 47 | [`pen_holder_tab_front_scoop`](comparisons/compare_pen_holder_tab_front_scoop.png) | holdout | 6 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `227s → 211s` | `197k → 108k` | `92.0 × 82.0 × 122.0` |
+| 48 | [`cnc_shoe_rack_narrow_three_tier`](comparisons/compare_cnc_shoe_rack_narrow_three_tier.png) | holdout | 5 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `651s → 198s` | `1488k → 124k` | `640.0 × 290.0 × 720.0` |
+| 49 | [`cnc_table_square_side`](comparisons/compare_cnc_table_square_side.png) | holdout | 5 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 116s` | `3342k → 107k` | `620.0 × 620.0 × 560.0` |
+| 50 | [`cnc_table_study_shelf`](comparisons/compare_cnc_table_study_shelf.png) | holdout | 5 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `353s → 169s` | `269k → 89k` | `1360.0 × 660.0 × 742.0` |
+| 51 | [`cnc_table_writing_desk`](comparisons/compare_cnc_table_writing_desk.png) | holdout | 5 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1234s → 461s` | `2599k → 90k` | `1280.0 × 620.0 × 742.0` |
+| 52 | [`cnc_tv_stand_soundbar_low`](comparisons/compare_cnc_tv_stand_soundbar_low.png) | holdout | 5 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1202s → 404s` | `3077k → 151k` | `1500.0 × 360.0 × 380.0` |
+| 53 | [`laptop_stand_2`](comparisons/compare_laptop_stand_2.png) | holdout | 5 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `180s → 309s` | `464k → 124k` | `800.0 × 800.0 × 347.0` |
+| 54 | [`pen_holder_glue_square_scoop`](comparisons/compare_pen_holder_glue_square_scoop.png) | holdout | 5 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `142s → 74s` | `189k → 83k` | `84.0 × 84.0 × 116.0` |
+| 55 | [`pen_holder_glue_window_box`](comparisons/compare_pen_holder_glue_window_box.png) | holdout | 5 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `386s → 88s` | `1235k → 85k` | `92.0 × 76.0 × 118.0` |
+| 56 | [`stool`](comparisons/compare_stool.png) | holdout | 5 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `185s → 268s` | `381k → 87k` | `500.0 × 500.0 × 415.0` |
+| 57 | [`table`](comparisons/compare_table.png) | holdout | 5 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `368s → 183s` | `604k → 120k` | `1280.0 × 880.0 × 820.0` |
+| 58 | [`cnc_shoe_rack_compact_two_tier`](comparisons/compare_cnc_shoe_rack_compact_two_tier.png) | holdout | 4 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `890s → 192s` | `1155k → 240k` | `720.0 × 300.0 × 420.0` |
+| 59 | [`cnc_table_dining_trestle`](comparisons/compare_cnc_table_dining_trestle.png) | holdout | 4 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `739s → 209s` | `1996k → 87k` | `1600.0 × 820.0 × 750.0` |
+| 60 | [`pegboard_hex_table`](comparisons/compare_pegboard_hex_table.png) | holdout | 4 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `696s → 136s` | `690k → 85k` | `400.0 × 346.4 × 308.0` |
+| 61 | [`laptop_stand_1`](comparisons/compare_laptop_stand_1.png) | holdout | 3 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 375s` | `2706k → 146k` | `30.0 × 200.0 × 85.0` |
+| 62 | [`chair_2`](comparisons/compare_chair_2.png) | dev | 2 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `665s → 396s` | `1493k → 258k` | `420.0 × 611.7 × 898.0` |
+| 63 | [`chair_2_rocker`](comparisons/compare_chair_2_rocker.png) | dev | 2 | `PASS` → **`PASS`** | `0/6` → **`0/6`** | `6/6` → **`6/6`** | `1080s → 1080s` | `2769k → 865k` | `674.0 × 460.0 × 872.0` |
+| 64 | [`chair_2_stool`](comparisons/compare_chair_2_stool.png) | dev | 2 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1371s → 540s` | `2302k → 598k` | `490.0 × 400.0 × 400.0` |
+| 65 | [`comb_bonded_backing_timber`](comparisons/compare_comb_bonded_backing_timber.png) | holdout | 2 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `656s → 119s` | `1198k → 120k` | `213.0 × 58.0 × 4.0` |
+| 66 | [`comb_guard_sleeve_pla`](comparisons/compare_comb_guard_sleeve_pla.png) | holdout | 2 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1620s → 375s` | `4169k → 210k` | `180.0 × 31.0 × 8.0` |
+| 67 | [`comb_snap_handle_abs`](comparisons/compare_comb_snap_handle_abs.png) | holdout | 2 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `873s → 457s` | `2575k → 148k` | `205.0 × 38.0 × 6.0` |
+| 68 | [`pegboard_hex_stand`](comparisons/compare_pegboard_hex_stand.png) | holdout | 2 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `773s → 155s` | `1438k → 99k` | `400.0 × 120.0 × 366.4` |
+| 69 | [`pegboard_stand`](comparisons/compare_pegboard_stand.png) | holdout | 2 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `323s → 386s` | `287k → 379k` | `400.0 × 120.0 × 520.0` |
+| 70 | [`business_card_holder`](comparisons/compare_business_card_holder.png) | dev | 1 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 407s` | `3902k → 80k` | `104.0 × 20.0 × 25.0` |
+| 71 | [`comb_sheet_metal_wallet`](comparisons/compare_comb_sheet_metal_wallet.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1250s → 446s` | `2506k → 209k` | `85.0 × 54.0 × 1.2` |
+| 72 | [`comb_wide_detangler_pla`](comparisons/compare_comb_wide_detangler_pla.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `129s → 88s` | `173k → 81k` | `119.6 × 47.0 × 4.5` |
+| 73 | [`fluted_pen_holder`](comparisons/compare_fluted_pen_holder.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `540s → 194s` | `292k → 162k` | `74.0 × 74.0 × 96.0` |
+| 74 | [`handle_comb`](comparisons/compare_handle_comb.png) | holdout | 1 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 540s` | `3289k → 513k` | `3.0 × 26.0 × 137.0` |
+| 75 | [`handless_comb`](comparisons/compare_handless_comb.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1225s → 540s` | `2670k → 310k` | `3.0 × 35.0 × 65.0` |
+| 76 | [`pegboard`](comparisons/compare_pegboard.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `82s → 90s` | `72k → 79k` | `600.0 × 400.0 × 5.0` |
+| 77 | [`pegboard_circle`](comparisons/compare_pegboard_circle.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `79s → 65s` | `71k → 96k` | `400.0 × 400.0 × 5.0` |
+| 78 | [`pegboard_frame`](comparisons/compare_pegboard_frame.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `63s → 123s` | `75k → 80k` | `500.0 × 500.0 × 15.0` |
+| 79 | [`pegboard_hex_board`](comparisons/compare_pegboard_hex_board.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `165s → 156s` | `396k → 79k` | `400.0 × 346.4 × 5.0` |
+| 80 | [`pegboard_slot`](comparisons/compare_pegboard_slot.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `653s → 157s` | `1140k → 80k` | `600.0 × 400.0 × 5.0` |
+| 81 | [`pegboard_tray`](comparisons/compare_pegboard_tray.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `101s → 111s` | `56k → 98k` | `600.0 × 400.0 × 25.0` |
+| 82 | [`pen_holder`](comparisons/compare_pen_holder.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `32s → 39s` | `69k → 77k` | `100.0 × 100.0 × 150.0` |
+| 83 | [`pen_holder_print_fluted_square`](comparisons/compare_pen_holder_print_fluted_square.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `138s → 254s` | `109k → 270k` | `86.0 × 86.0 × 116.0` |
+| 84 | [`pen_holder_print_round_ribbed`](comparisons/compare_pen_holder_print_round_ribbed.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `69s → 48s` | `117k → 79k` | `86.0 × 86.0 × 118.0` |
+| 85 | [`pen_holder_print_tri_cluster`](comparisons/compare_pen_holder_print_tri_cluster.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `105s → 71s` | `88k → 94k` | `88.0 × 83.4 × 108.0` |
+| 86 | [`toothbrush_holder`](comparisons/compare_toothbrush_holder.png) | holdout | 1 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 540s` | `2342k → 296k` | `200.0 × 100.0 × 80.0` |
+| 87 | [`vase`](comparisons/compare_vase.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `936s → 129s` | `1964k → 102k` | `75.0 × 75.0 × 177.0` |
+| 88 | [`vase_amphora_soft`](comparisons/compare_vase_amphora_soft.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `122s → 139s` | `123k → 83k` | `80.2 × 80.2 × 234.0` |
+| 89 | [`vase_bell_short`](comparisons/compare_vase_bell_short.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `128s → 185s` | `75k → 171k` | `104.0 × 104.0 × 168.0` |
+| 90 | [`vase_bottle_round`](comparisons/compare_vase_bottle_round.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `398s → 540s` | `250k → 219k` | `88.0 × 88.0 × 248.0` |
+| 91 | [`vase_bowl_low`](comparisons/compare_vase_bowl_low.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `170s → 325s` | `178k → 446k` | `116.0 × 116.0 × 142.0` |
+| 92 | [`vase_bud_slim`](comparisons/compare_vase_bud_slim.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `122s → 151s` | `87k → 82k` | `76.0 × 76.0 × 208.0` |
+| 93 | [`vase_column_neck`](comparisons/compare_vase_column_neck.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `283s → 146s` | `244k → 83k` | `72.1 × 72.1 × 258.0` |
+| 94 | [`vase_gourd_tall`](comparisons/compare_vase_gourd_tall.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `403s → 342s` | `392k → 83k` | `84.0 × 84.0 × 236.0` |
+| 95 | [`vase_lantern_soft`](comparisons/compare_vase_lantern_soft.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `261s → 173s` | `139k → 83k` | `100.0 × 100.0 × 196.0` |
+| 96 | [`vase_teardrop`](comparisons/compare_vase_teardrop.png) | holdout | 1 | `PASS` → **`PASS`** | `5/6` → **`6/6`** | `6/6` → **`6/6`** | `610s → 319s` | `690k → 192k` | `96.1 × 96.1 × 220.0` |
+| 97 | [`vase_urn_classic`](comparisons/compare_vase_urn_classic.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `270s → 146s` | `306k → 82k` | `92.0 × 92.0 × 226.0` |
+| 98 | [`vase_wave_blossom`](comparisons/compare_vase_wave_blossom.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`3/6`** | `6/6` → **`3/6`** | `540s → 291s` | `594k → 272k` | `85.0 × 85.0 × 202.0` |
+| 99 | [`vase_wave_dune`](comparisons/compare_vase_wave_dune.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `540s → 222s` | `454k → 119k` | `102.7 × 102.7 × 188.0` |
+| 100 | [`vase_wave_fluted`](comparisons/compare_vase_wave_fluted.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `325s → 540s` | `160k → 397k` | `95.4 × 95.5 × 214.0` |
+| 101 | [`vase_wave_petal`](comparisons/compare_vase_wave_petal.png) | holdout | 1 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 540s` | `1729k → 258k` | `89.5 × 91.0 × 214.0` |
+| 102 | [`vase_wave_ripple`](comparisons/compare_vase_wave_ripple.png) | holdout | 1 | `FAIL` → **`PASS`** | `0/6` → **`4/6`** | `0/6` → **`4/6`** | `1620s → 288s` | `2170k → 120k` | `82.4 × 82.4 × 226.0` |
+| 103 | [`vase_wave_scallop`](comparisons/compare_vase_wave_scallop.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1476s → 324s` | `3227k → 232k` | `85.3 × 86.1 × 206.0` |
+| 104 | [`vase_wave_shell`](comparisons/compare_vase_wave_shell.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `910s → 140s` | `2239k → 83k` | `92.7 × 93.7 × 212.0` |
+| 105 | [`vase_wave_twist`](comparisons/compare_vase_wave_twist.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `1620s → 540s` | `3191k → 280k` | `104.6 × 104.8 × 230.0` |
+| 106 | [`wave_vase`](comparisons/compare_wave_vase.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `771s → 331s` | `1076k → 160k` | `185.5 × 185.5 × 250.0` |

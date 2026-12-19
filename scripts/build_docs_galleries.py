@@ -2,16 +2,15 @@
 """
 Synchronize multi-model MUSE benchmark galleries (`docs/`) and `README.md`.
 
-Reads every completed model under `results/muse/<model>/` (`ALL_DONE`), validates all
-106 `1800 x 620` VTK 3-column comparison PNGs per model, materializes the clean
-model-namespaced `docs/benchmarks/muse/<model>/` directories plus the unified
-multi-model interactive hub `docs/index.html`, and updates `README.md`.
+Uses the official upstream MUSE 3-stage funnel (Stage 1 Sandbox -> Stage 2 OCCT
+Watertight/Manifold/<=1% Interpenetration -> Stage 3 6-Category VLM Rubric) as
+the primary scoring mechanism across all docs, paired with execution efficiency
+metrics (Wall Time, Input Tokens, Output Tokens, Shell Cmds).
 """
 from __future__ import annotations
 
 import html
 import json
-import re
 import shutil
 from pathlib import Path
 
@@ -23,7 +22,24 @@ DOCS = REPO / "docs"
 DOCS_MUSE = DOCS / "benchmarks" / "muse"
 README = REPO / "README.md"
 
-MODEL_ORDER = ["gpt-6.2-sol", "gpt-6-luna", "deepseek-v4.1-flash-1214"]
+MODEL_ORDER = ["deepseek-v4.1-flash-1214"]
+MODEL_SOURCE_DIR = {
+    "deepseek-v4.1-flash-1214": "deepseek-v4.1-flash-1214-zero-imprint-full106",
+}
+HARD14_SUBSET: str | None = None
+
+
+def model_results_dir(model: str) -> Path:
+    return RESULTS_MUSE / MODEL_SOURCE_DIR.get(model, model)
+
+RUBRIC_CATEGORIES = [
+    "Assembly Readiness",
+    "Joint Design",
+    "Tolerance",
+    "Functional Adaptation",
+    "Usage Stability",
+    "Manufacturability",
+]
 
 SHOWCASE_17 = [
     ("chair_3_double_back", "Double-Back Dining Chair", "28 parts"),
@@ -61,39 +77,53 @@ def fmt_pct_delta(b: float, s: float) -> str:
     return f"{sign}{d:.1f}%"
 
 
+def fmt_pp(b: float, s: float) -> str:
+    d = s - b
+    sign = "+" if d >= 0 else ""
+    return f"{sign}{d:.1f} pp"
+
+
 def discover_completed_models() -> list[str]:
     if not RESULTS_MUSE.is_dir():
         return []
-    found = [
-        d.name
-        for d in RESULTS_MUSE.iterdir()
-        if d.is_dir() and (d / "ALL_DONE").is_file() and (d / "summary.json").is_file()
-    ]
-    ordered = [m for m in MODEL_ORDER if m in found]
-    ordered.extend(sorted(m for m in found if m not in ordered))
+    ordered: list[str] = []
+    for m in MODEL_ORDER:
+        mdir = model_results_dir(m)
+        sp = mdir / "summary.json"
+        if sp.is_file():
+            summ = json.loads(sp.read_text(encoding="utf-8"))
+            if summ.get("completed_tasks") == 106:
+                ordered.append(m)
     return ordered
 
 
-
-def load_official_bundle(model: str) -> tuple[dict | None, dict | None, dict[str, dict[str, dict]]]:
-    mdir = RESULTS_MUSE / model
+def load_official_bundle(
+    model: str,
+) -> tuple[dict | None, dict | None, dict[str, dict[str, dict]], dict[str, dict[str, dict]]]:
+    mdir = model_results_dir(model)
     s1_p = mdir / "official_sample1_summary.json"
     p3_p = mdir / "official_summary.json"
-    r_p = mdir / "official_results.jsonl"
+    r3_p = mdir / "official_results.jsonl"
+    r1_p = mdir / "official_sample1_results.jsonl"
     s1 = json.loads(s1_p.read_text(encoding="utf-8")) if s1_p.is_file() else None
     p3 = json.loads(p3_p.read_text(encoding="utf-8")) if p3_p.is_file() else None
-    off_recs: dict[str, dict[str, dict]] = {}
-    if r_p.is_file():
-        for line in r_p.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            off_recs.setdefault(row["task_id"], {})[row["arm"]] = row
-    return s1, p3, off_recs
+    off_p3_recs: dict[str, dict[str, dict]] = {}
+    if r3_p.is_file():
+        for line in r3_p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                off_p3_recs.setdefault(row["task_id"], {})[row["arm"]] = row
+    off_s1_recs: dict[str, dict[str, dict]] = {}
+    if r1_p.is_file():
+        for line in r1_p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                off_s1_recs.setdefault(row["task_id"], {})[row["arm"]] = row
+    return s1, p3, off_p3_recs, off_s1_recs
 
 
 def load_model_bundle(model: str) -> tuple[dict, dict[str, dict[str, dict]]]:
-    mdir = RESULTS_MUSE / model
+    mdir = model_results_dir(model)
     summary = json.loads((mdir / "summary.json").read_text(encoding="utf-8"))
     assert summary["completed_tasks"] == 106, f"{model}: expected 106 tasks, got {summary['completed_tasks']}"
     records: dict[str, dict[str, dict]] = {}
@@ -106,8 +136,84 @@ def load_model_bundle(model: str) -> tuple[dict, dict[str, dict[str, dict]]]:
     return summary, records
 
 
-def verify_and_sync_model_docs(model: str, summary: dict, records: dict[str, dict[str, dict]], all_models: list[str]) -> None:
-    src_dir = RESULTS_MUSE / model
+def load_subset_bundle(subset_name: str) -> dict | None:
+    sdir = RESULTS_MUSE / subset_name
+    if not sdir.is_dir():
+        return None
+    s1, p3, r3, r1 = load_official_bundle(subset_name)
+    res_p = sdir / "results.jsonl"
+    if not (s1 and p3 and r3 and r1 and res_p.is_file()):
+        return None
+    records: dict[str, dict[str, dict]] = {}
+    for line in res_p.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            row = json.loads(line)
+            records.setdefault(row["task_id"], {})[row["arm"]] = row
+    if not records:
+        return None
+    eff: dict[str, dict[str, float]] = {}
+    for arm in ("baseline", "with_skill"):
+        recs = [records[tid][arm] for tid in records]
+        n = len(recs)
+        eff[arm] = {
+            "n": n,
+            "avg_attempts": sum(float(r.get("attempts_used", 1)) for r in recs) / n,
+            "avg_wall_s_total": sum(float(r.get("wall_s_total", 0.0)) for r in recs) / n,
+            "avg_in_tok_total": sum(float((r.get("tokens_total") or {}).get("input_tokens", 0.0)) for r in recs) / n,
+            "avg_out_tok_total": sum(float((r.get("tokens_total") or {}).get("output_tokens", 0.0)) for r in recs) / n,
+            "avg_cmds_total": sum(float((r.get("tokens_total") or {}).get("cmd_count", 0.0)) for r in recs) / n,
+        }
+    return {
+        "name": subset_name,
+        "s1": s1,
+        "p3": p3,
+        "r1": r1,
+        "r3": r3,
+        "records": records,
+        "eff": eff,
+    }
+
+
+def _s2_ok(row: dict) -> bool:
+    s12 = row.get("stage12") or {}
+    return bool(s12.get("sandbox_ok") and s12.get("geometry_valid") and s12.get("interpenetration_free"))
+
+
+def _s1_ok(row: dict) -> bool:
+    return bool((row.get("stage12") or {}).get("sandbox_ok"))
+
+
+def _gated_score(row: dict) -> float:
+    return float((row.get("stage3") or {}).get("official_gated_score", 0.0))
+
+
+def compute_official_slice_stats(
+    tids: list[str],
+    off_recs: dict[str, dict[str, dict]],
+    arm: str,
+) -> dict[str, float]:
+    n = len(tids)
+    if n == 0:
+        return {"n": 0, "s1": 0, "s2": 0, "s2_pct": 0.0, "final_pct": 0.0}
+    s1_cnt = sum(1 for t in tids if t in off_recs and _s1_ok(off_recs[t][arm]))
+    s2_cnt = sum(1 for t in tids if t in off_recs and _s2_ok(off_recs[t][arm]))
+    avg_final = 100.0 * sum(_gated_score(off_recs[t][arm]) for t in tids if t in off_recs) / n
+    return {
+        "n": n,
+        "s1": s1_cnt,
+        "s2": s2_cnt,
+        "s2_pct": 100.0 * s2_cnt / n,
+        "final_pct": avg_final,
+    }
+
+
+def verify_and_sync_model_docs(
+    model: str,
+    summary: dict,
+    records: dict[str, dict[str, dict]],
+    all_models: list[str],
+) -> None:
+    src_dir = model_results_dir(model)
     src_comp = src_dir / "comparisons"
     dst_dir = DOCS_MUSE / model
     dst_comp = dst_dir / "comparisons"
@@ -130,7 +236,6 @@ def verify_and_sync_model_docs(model: str, summary: dict, records: dict[str, dic
                 assert max(st.stddev) > 3.5, f"Blank viewport col {c_idx} in {png} (stddev={st.stddev})"
         shutil.copy2(png, dst_comp / f"compare_{tid}.png")
 
-    # Copy index.html and inject top multi-model navigation bar
     raw_html = (src_dir / "index.html").read_text(encoding="utf-8")
     nav_links = ['<a href="../../../index.html" style="font-weight:700;color:#1d4ed8;text-decoration:none;">← Multi-Model Hub</a>']
     for m in all_models:
@@ -149,73 +254,81 @@ def verify_and_sync_model_docs(model: str, summary: dict, records: dict[str, dic
     raw_html = raw_html.replace('<div class="wrap">', f'<div class="wrap">\n  {nav_bar}', 1)
     (dst_dir / "index.html").write_text(raw_html, encoding="utf-8")
 
-    # Build per-model GALLERY.md
     s_all = summary["slices"]["all"]
     bl_all, ws_all = s_all["baseline"], s_all["with_skill"]
-    p3 = summary["paired"]["pass_at_3"]
+    off_s1, off_p3, off_p3_recs, off_s1_recs = load_official_bundle(model)
+
     md_lines = [
         f"# MUSE 106-Task 3-Column Visual Comparison Gallery (`{model}`)",
         "",
-        f"- **Model**: `{model}` (`fresh_pass@3_no_resume`)",
-        (f"- **With-Skill Pass@3**: **{ws_all['pass_at_3']} / {ws_all['n']} ({ws_all['pass_at_3_pct']:.1f}%)** | "
-        f"**Pass@1**: **{ws_all['pass_at_1']} / {ws_all['n']} ({ws_all['pass_at_1_pct']:.1f}%)**"),
-        (f"- **Baseline Pass@3**: `{bl_all['pass_at_3']} / {bl_all['n']} ({bl_all['pass_at_3_pct']:.1f}%)` | "
-        f"**Pass@1**: `{bl_all['pass_at_1']} / {bl_all['n']} ({bl_all['pass_at_1_pct']:.1f}%)`"),
-        (f"- **Paired Win/Loss (Pass@3)**: Skill-Only Wins **{p3['skill_only_pass']}** | "
-        f"Both Pass `{p3['both_pass']}` | Base-Only Wins `{p3['base_only_pass']}` | Both Fail `{p3['both_fail']}`"),
-        f"- **Interactive Offline HTML Gallery**: Open `docs/benchmarks/muse/{model}/index.html` or top-level `docs/index.html`.",
-        "",
-        "| # | Task ID | Split | Mode | Parts | Baseline | With-Skill | Official Rubric | Actual BBox (mm) |",
-        "| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        f"- **Model**: `{model}` (up to 3 independent attempts, stopping on first pass)",
     ]
-    off_s1, off_p3, off_recs = load_official_bundle(model)
     if off_s1 and off_p3:
         b1, w1 = off_s1["arms"]["baseline"], off_s1["arms"]["with_skill"]
         b3, w3 = off_p3["arms"]["baseline"], off_p3["arms"]["with_skill"]
-        j_mdl = off_p3.get("judge_model") or "gpt-6-luna"
-        md_lines.insert(
-            6,
-            f"- **Official MUSE 3-Stage Rubric Score (Judge: `{j_mdl}`)**: "
-            f"Single-Sample (`sample_1`): Baseline `{b1['official_final_gated_pct']:.1f}%` → **With-Skill `{w1['official_final_gated_pct']:.1f}%`** "
-            f"(Stage 2 OCCT: `{b1['stage2_all_pass']}/106` → `{w1['stage2_all_pass']}/106`) | "
-            f"Best-of-3 (`Pass@3`): Baseline `{b3['official_final_gated_pct']:.1f}%` → **With-Skill `{w3['official_final_gated_pct']:.1f}%`** "
-            f"(Stage 2 OCCT: `{b3['stage2_all_pass']}/106` → `{w3['stage2_all_pass']}/106`)",
-        )
+        j_mdl = off_p3.get("judge_model") or "deepseek-v4.1-flash-1214"
+        md_lines.extend([
+            (
+                f"- **Official MUSE 3-Stage — 1st Attempt (Judge: `{j_mdl}`)**: "
+                f"Stage 1 Sandbox `{b1['stage1_sandbox_ok']}/106 → {w1['stage1_sandbox_ok']}/106` | "
+                f"Stage 2 OCCT Valid `{b1['stage2_all_pass']}/106 → {w1['stage2_all_pass']}/106` | "
+                f"**Official Final Score `{b1['official_final_gated_pct']:.1f}%` → `{w1['official_final_gated_pct']:.1f}%` "
+                f"({fmt_pp(b1['official_final_gated_pct'], w1['official_final_gated_pct'])})**"
+            ),
+            (
+                f"- **Official MUSE 3-Stage — Up to 3 Attempts (Judge: `{j_mdl}`)**: "
+                f"Stage 1 Sandbox `{b3['stage1_sandbox_ok']}/106 → {w3['stage1_sandbox_ok']}/106` | "
+                f"Stage 2 OCCT Valid `{b3['stage2_all_pass']}/106 → {w3['stage2_all_pass']}/106` | "
+                f"**Official Final Score `{b3['official_final_gated_pct']:.1f}%` → `{w3['official_final_gated_pct']:.1f}%` "
+                f"({fmt_pp(b3['official_final_gated_pct'], w3['official_final_gated_pct'])})**"
+            ),
+        ])
+    md_lines.extend([
+        (
+            f"- **Execution Efficiency (Base → Skill)**: "
+            f"Wall Time `{bl_all['avg_wall_s_total']:.1f}s → {ws_all['avg_wall_s_total']:.1f}s` "
+            f"(**{fmt_pct_delta(bl_all['avg_wall_s_total'], ws_all['avg_wall_s_total'])}**) | "
+            f"Input Tokens `{bl_all['avg_in_tok_total']/1000:.1f}k → {ws_all['avg_in_tok_total']/1000:.1f}k` "
+            f"(**{fmt_pct_delta(bl_all['avg_in_tok_total'], ws_all['avg_in_tok_total'])}**) | "
+            f"Output Tokens `{round(bl_all['avg_out_tok_total']):,} → {round(ws_all['avg_out_tok_total']):,}` "
+            f"(**{fmt_pct_delta(bl_all['avg_out_tok_total'], ws_all['avg_out_tok_total'])}**) | "
+            f"Shell Cmds `{bl_all['avg_cmds_total']:.2f} → {ws_all['avg_cmds_total']:.2f}` "
+            f"(**{fmt_pct_delta(bl_all['avg_cmds_total'], ws_all['avg_cmds_total'])}**)"
+        ),
+        f"- **Interactive Offline HTML Gallery**: Open `docs/benchmarks/muse/{model}/index.html` or top-level `docs/index.html`.",
+        "",
+        "| # | Task ID | Split | Parts | Stage 2 OCCT (Base → Skill) | Official Rubric (`1-Try`) | Official Rubric (`≤3-Try`) | Wall Time (Base → Skill) | Input Tok (Base → Skill) | Actual BBox (mm) |",
+        "| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ])
     ordered_tids = sorted(records.keys(), key=lambda t: (-int(records[t]["with_skill"]["expected_solids"]), t))
     for idx, tid in enumerate(ordered_tids, 1):
         bl = records[tid]["baseline"]
         ws = records[tid]["with_skill"]
-        bl_s = f"PASS (att {bl['winning_attempt']})" if bl["pass_preflight"] else f"FAIL ({','.join((bl.get('fixes') or ['ERR'])[:1])})"
-        ws_s = f"**PASS (att {ws['winning_attempt']})**" if ws["pass_preflight"] else f"FAIL ({','.join((ws.get('fixes') or ['ERR'])[:1])})"
         bb = ws.get("bbox_mm") or [0, 0, 0]
         bb_s = f"`{bb[0]:.1f} × {bb[1]:.1f} × {bb[2]:.1f}`"
-        if tid in off_recs:
-            rb = round(off_recs[tid]["baseline"]["stage3"]["official_gated_score"] * 6)
-            rw = round(off_recs[tid]["with_skill"]["stage3"]["official_gated_score"] * 6)
-            rub_s = f"`{rb}/6` → **`{rw}/6`**"
+        if tid in off_p3_recs:
+            s2_b = "PASS" if _s2_ok(off_p3_recs[tid]["baseline"]) else "FAIL"
+            s2_w = "PASS" if _s2_ok(off_p3_recs[tid]["with_skill"]) else "FAIL"
+            s2_s = f"`{s2_b}` → **`{s2_w}`**"
+            rb3 = round(_gated_score(off_p3_recs[tid]["baseline"]) * 6)
+            rw3 = round(_gated_score(off_p3_recs[tid]["with_skill"]) * 6)
+            rub3_s = f"`{rb3}/6` → **`{rw3}/6`**"
         else:
-            rub_s = "—"
+            s2_s = "—"
+            rub3_s = "—"
+        if tid in off_s1_recs:
+            rb1 = round(_gated_score(off_s1_recs[tid]["baseline"]) * 6)
+            rw1 = round(_gated_score(off_s1_recs[tid]["with_skill"]) * 6)
+            rub1_s = f"`{rb1}/6` → **`{rw1}/6`**"
+        else:
+            rub1_s = "—"
+        wt_s = f"`{bl['wall_s_total']:.0f}s → {ws['wall_s_total']:.0f}s`"
+        it_s = f"`{(bl.get('tokens_total') or {}).get('input_tokens', 0)/1000:.0f}k → {(ws.get('tokens_total') or {}).get('input_tokens', 0)/1000:.0f}k`"
         md_lines.append(
-            f"| {idx} | `{tid}` | `{ws['split']}` | `{ws['mode']}` | "
-            f"{ws.get('solid_count', '?')}/{ws['expected_solids']} | {bl_s} | {ws_s} | {rub_s} | {bb_s} |"
+            f"| {idx} | [`{tid}`](comparisons/compare_{tid}.png) | {ws['split']} | "
+            f"{ws['expected_solids']} | {s2_s} | {rub1_s} | {rub3_s} | {wt_s} | {it_s} | {bb_s} |"
         )
-    md_lines.append("")
-    for idx, tid in enumerate(ordered_tids, 1):
-        ws = records[tid]["with_skill"]
-        bl = records[tid]["baseline"]
-        outcome = (
-            "Skill-Only Win"
-            if (ws["pass_preflight"] and not bl["pass_preflight"])
-            else ("Both Pass" if (ws["pass_preflight"] and bl["pass_preflight"]) else "Fail")
-        )
-        n_p = int(ws["expected_solids"])
-        md_lines.extend([
-            f"## {idx}. `{tid}` ({n_p} part{'s' if n_p != 1 else ''} — {outcome})",
-            "",
-            f"![{tid}](comparisons/compare_{tid}.png)",
-            "",
-        ])
-    (dst_dir / "GALLERY.md").write_text("\n".join(md_lines), encoding="utf-8")
+    (dst_dir / "GALLERY.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
 
 def write_multi_model_hub(
@@ -230,58 +343,33 @@ def write_multi_model_hub(
     )
 
     off_bundles = {m: load_official_bundle(m) for m in models}
-    off_rows_html = []
+    lb_rows_html = []
     for m in models:
-        off_s1, off_p3, _ = off_bundles[m]
-        if off_s1 and off_p3:
-            for mode_lbl, ob in (("Single-Sample (sample_1)", off_s1), ("Best-of-3 (Pass@3)", off_p3)):
-                ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
-                dg = aw["official_final_gated_pct"] - ab["official_final_gated_pct"]
-                sgn = "+" if dg >= 0 else ""
-                off_rows_html.append(
-                    f"<tr>"
-                    f"<td><strong><code>{html.escape(m)}</code></strong> · {mode_lbl}</td>"
-                    f"<td>{ab['stage1_sandbox_ok']}/106 → <strong>{aw['stage1_sandbox_ok']}/106</strong></td>"
-                    f"<td>{ab['stage2_all_pass']}/106 ({ab['stage2_all_pass_pct']:.1f}%) → "
-                    f"<strong>{aw['stage2_all_pass']}/106 ({aw['stage2_all_pass_pct']:.1f}%)</strong></td>"
-                    f"<td>{ab['official_final_gated_pct']:.1f}%</td>"
-                    f"<td class='green'><strong>{aw['official_final_gated_pct']:.1f}% ({sgn}{dg:.1f} pp)</strong></td>"
-                    f"<td><code>{html.escape(str(ob.get('judge_model') or 'gpt-6-luna'))}</code></td>"
-                    f"</tr>"
-                )
-    off_table_html = ""
-    if off_rows_html:
-        off_table_html = (
-            '<table class="lb"><thead><tr>'
-            "<th>Model · Protocol</th>"
-            "<th>Stage 1 Sandbox (Base → Skill)</th>"
-            "<th>Stage 2 OCCT Valid &amp; No-Overlap (Base → Skill)</th>"
-            "<th>Stage 3 Baseline Official Rubric</th>"
-            "<th>Stage 3 With-Skill Official Rubric</th>"
-            "<th>VLM Rubric Judge</th>"
-            "</tr></thead><tbody>"
-            + "".join(off_rows_html)
-            + "</tbody></table>"
-        )
-
-    rows_html = []
-    for m in models:
+        off_s1, off_p3, _, _ = off_bundles[m]
         s = summaries[m]["slices"]["all"]
-        b, w = s["baseline"], s["with_skill"]
-        p3 = summaries[m]["paired"]["pass_at_3"]
-        gain = w["pass_at_3_pct"] - b["pass_at_3_pct"]
-        rows_html.append(
-            f"<tr>"
-            f'<td><strong><code>{html.escape(m)}</code></strong> · '
-            f'<a href="benchmarks/muse/{html.escape(m)}/index.html">Standalone Gallery</a></td>'
-            f"<td>{b['pass_at_3']} / {b['n']} ({b['pass_at_3_pct']:.1f}%) · P@1: {b['pass_at_1']}</td>"
-            f"<td class='green'><strong>{w['pass_at_3']} / {w['n']} ({w['pass_at_3_pct']:.1f}%, +{gain:.1f} pp)</strong> · P@1: {w['pass_at_1']}</td>"
-            f"<td class='green'>+{p3['skill_only_pass']} / -{p3['base_only_pass']}</td>"
-            f"<td>{b['avg_attempts']:.2f} → {w['avg_attempts']:.2f}</td>"
-            f"<td>{b['avg_wall_s_total']:.1f}s → {w['avg_wall_s_total']:.1f}s ({fmt_pct_delta(b['avg_wall_s_total'], w['avg_wall_s_total'])})</td>"
-            f"<td>{b['avg_in_tok_total']/1000:.1f}k → {w['avg_in_tok_total']/1000:.1f}k ({fmt_pct_delta(b['avg_in_tok_total'], w['avg_in_tok_total'])})</td>"
-            f"</tr>"
-        )
+        b_eff, w_eff = s["baseline"], s["with_skill"]
+        if not (off_s1 and off_p3):
+            continue
+        for lbl, ob in (("1st Attempt", off_s1), ("Up to 3 Attempts", off_p3)):
+            ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
+            dg = aw["official_final_gated_pct"] - ab["official_final_gated_pct"]
+            cls = "green" if dg >= 0 else ""
+            j_m = ob.get("judge_model") or "deepseek-v4.1-flash-1214"
+            lb_rows_html.append(
+                f"<tr>"
+                f'<td><strong><code>{html.escape(m)}</code></strong> · {html.escape(lbl)} · '
+                f'<a href="benchmarks/muse/{html.escape(m)}/index.html">Gallery</a></td>'
+                f"<td>{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106</td>"
+                f"<td>{ab['stage2_all_pass']}/106 ({ab['stage2_all_pass_pct']:.1f}%) → "
+                f"<strong>{aw['stage2_all_pass']}/106 ({aw['stage2_all_pass_pct']:.1f}%)</strong></td>"
+                f"<td>{ab['official_final_gated_pct']:.1f}%</td>"
+                f"<td class='{cls}'><strong>{aw['official_final_gated_pct']:.1f}% ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])})</strong></td>"
+                f"<td>{b_eff['avg_wall_s_total']:.1f}s → {w_eff['avg_wall_s_total']:.1f}s ({fmt_pct_delta(b_eff['avg_wall_s_total'], w_eff['avg_wall_s_total'])})</td>"
+                f"<td>{b_eff['avg_in_tok_total']/1000:.1f}k → {w_eff['avg_in_tok_total']/1000:.1f}k ({fmt_pct_delta(b_eff['avg_in_tok_total'], w_eff['avg_in_tok_total'])})</td>"
+                f"<td>{b_eff['avg_cmds_total']:.1f} → {w_eff['avg_cmds_total']:.1f} ({fmt_pct_delta(b_eff['avg_cmds_total'], w_eff['avg_cmds_total'])})</td>"
+                f"<td><code>{html.escape(j_m)}</code></td>"
+                f"</tr>"
+            )
 
     model_btns = [
         f'<button class="mbtn{" active" if i == 0 else ""}" onclick="setModel(\'{html.escape(m)}\', this)">Model: {html.escape(m)} (106)</button>'
@@ -300,49 +388,53 @@ def write_multi_model_hub(
 
         per_m_blocks = []
         any_skill_win = False
-        any_ws_fail = False
+        any_ws_sub6 = False
         m_attrs = []
         for m in models:
             b = records_by_model[m][tid]["baseline"]
             w = records_by_model[m][tid]["with_skill"]
-            ws_pass = bool(w["pass_preflight"])
-            bl_pass = bool(b["pass_preflight"])
-            if ws_pass and not bl_pass:
+            off_p3_recs = off_bundles[m][2]
+            if tid in off_p3_recs:
+                rb = round(_gated_score(off_p3_recs[tid]["baseline"]) * 6)
+                rw = round(_gated_score(off_p3_recs[tid]["with_skill"]) * 6)
+                s2_b = _s2_ok(off_p3_recs[tid]["baseline"])
+                s2_w = _s2_ok(off_p3_recs[tid]["with_skill"])
+            else:
+                rb, rw, s2_b, s2_w = 0, 0, False, False
+
+            if rw > rb or (s2_w and not s2_b):
                 any_skill_win = True
-            if not ws_pass:
-                any_ws_fail = True
+            if rw < 6 or not s2_w:
+                any_ws_sub6 = True
+
             m_tags = ["all", "assembly" if is_assy else "single"]
             if is_hard:
                 m_tags.append("hard10")
-            if ws_pass and not bl_pass:
+            if rw > rb or (s2_w and not s2_b):
                 m_tags.append("skill_win")
-            if not ws_pass:
-                m_tags.append("ws_fail")
+            if rw < 6 or not s2_w:
+                m_tags.append("ws_sub6")
             m_attrs.append(f'data-tags-{html.escape(m)}="{" ".join(m_tags)}"')
 
-            w_badge = (
-                f'<span class="badge pass">With-Skill PASS@{w["winning_attempt"]}</span>'
-                if ws_pass
-                else f'<span class="badge fail">With-Skill FAIL ({html.escape(",".join(w["fixes"][:2]))})</span>'
+            s2_badge = (
+                f'<span class="badge {"pass" if s2_w else "fail"}">Stage 2 OCCT: '
+                f'Base {"PASS" if s2_b else "FAIL"} → Skill {"PASS" if s2_w else "FAIL"}</span>'
             )
-            b_badge = (
-                f'<span class="badge pass">Baseline PASS@{b["winning_attempt"]}</span>'
-                if bl_pass
-                else f'<span class="badge bfail">Baseline FAIL ({html.escape(",".join(b["fixes"][:2]) or "ERR")})</span>'
+            rub_cls = "pass" if rw >= rb and rw >= 5 else ("fail" if rw < 6 else "pass")
+            rub_badge = (
+                f'<span class="badge {rub_cls}">Official Rubric (≤3-Try): '
+                f'Base {rb}/6 → Skill {rw}/6</span>'
+            )
+            eff_badge = (
+                f'<span class="badge" style="background:#f1f5f9;color:#334155;">'
+                f'Time {b["wall_s_total"]:.0f}s→{w["wall_s_total"]:.0f}s · '
+                f'InTok {(b.get("tokens_total") or {}).get("input_tokens", 0)/1000:.0f}k→{(w.get("tokens_total") or {}).get("input_tokens", 0)/1000:.0f}k</span>'
             )
             img_rel = f"benchmarks/muse/{html.escape(m)}/comparisons/compare_{tid}.png"
             disp = "" if m == first_m else ' style="display:none;"'
             per_m_blocks.append(
                 f'<div class="mview" data-model="{html.escape(m)}"{disp}>'
-                f'<div class="mhdr"><span class="mpill">{html.escape(m)}</span> {b_badge} {w_badge} '
-                + (
-                    f'<span class="badge" style="background:#eef2ff;color:#3730a3;">Official Rubric: '
-                    f'Base {round(off_bundles[m][2][tid]["baseline"]["stage3"]["official_gated_score"]*6)}/6 → '
-                    f'Skill {round(off_bundles[m][2][tid]["with_skill"]["stage3"]["official_gated_score"]*6)}/6</span>'
-                    if tid in off_bundles[m][2]
-                    else ""
-                )
-                + "</div>"
+                f'<div class="mhdr"><span class="mpill">{html.escape(m)}</span> {s2_badge} {rub_badge} {eff_badge}</div>'
                 f'<a href="{img_rel}" target="_blank"><img loading="lazy" src="{img_rel}" alt="{html.escape(tid)} - {html.escape(m)}" /></a>'
                 f"</div>"
             )
@@ -352,8 +444,8 @@ def write_multi_model_hub(
             union_tags.append("hard10")
         if any_skill_win:
             union_tags.append("skill_win")
-        if any_ws_fail:
-            union_tags.append("ws_fail")
+        if any_ws_sub6:
+            union_tags.append("ws_sub6")
 
         cards_html.append(
             f'<div class="card" data-tid="{html.escape(tid)}" data-tags-union="{" ".join(union_tags)}" {" ".join(m_attrs)}>'
@@ -369,14 +461,14 @@ def write_multi_model_hub(
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>CAD Engineering Skill — Multi-Model MUSE 106-Task Visual Hub</title>
+<title>CAD Engineering Skill — Official MUSE 106-Task Visual Hub</title>
 <style>
   body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 20px; }}
   .wrap {{ max-width: 1840px; margin: 0 auto; }}
   h1 {{ margin: 0 0 6px 0; font-size: 25px; }}
   .sub {{ color: #475569; font-size: 14px; margin-bottom: 14px; }}
-  table.lb {{ width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 16px; font-size: 13.5px; }}
-  table.lb th, table.lb td {{ padding: 10px 14px; border-bottom: 1px solid #e2e8f0; text-align: left; }}
+  table.lb {{ width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); margin-bottom: 16px; font-size: 13px; }}
+  table.lb th, table.lb td {{ padding: 10px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }}
   table.lb th {{ background: #f8fafc; color: #334155; font-weight: 700; }}
   td.green {{ color: #15803d; }}
   .controls {{ background: #fff; padding: 12px 16px; border-radius: 10px; border: 1px solid #e2e8f0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; position: sticky; top: 8px; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }}
@@ -389,43 +481,43 @@ def write_multi_model_hub(
   .card {{ background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; padding: 12px 14px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }}
   .card-hdr {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }}
   .mview {{ margin-top: 8px; }}
-  .mhdr {{ display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }}
+  .mhdr {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }}
   .mpill {{ background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }}
   .card img {{ width: 100%; height: auto; border-radius: 6px; border: 1px solid #e2e8f0; display: block; }}
   .meta {{ color: #64748b; font-size: 13px; margin-left: 6px; }}
   .badge {{ display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }}
   .badge.pass {{ background: #dcfce7; color: #15803d; }}
   .badge.fail {{ background: #fef3c7; color: #b45309; }}
-  .badge.bfail {{ background: #fee2e2; color: #b91c1c; }}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>CAD Engineering Skill — Multi-Model MUSE 106-Task VTK Visual Hub</h1>
-  <div class="sub">Switch models or view side-by-side comparisons across all 106 MUSE CadQuery tasks (<code>Official MUSE GT | Baseline | With-Skill</code>, 1800×620 VTK renders).</div>
+  <h1>CAD Engineering Skill — Official MUSE 106-Task VTK Visual Hub</h1>
+  <div class="sub">Scored by the official upstream MUSE 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Valid &amp; No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Tokens &amp; Shell Commands (<code>Official MUSE GT | Baseline | With-Skill</code>, 1800×620 VTK renders).</div>
   <table class="lb">
     <thead>
       <tr>
-        <th>Model</th>
-        <th>Baseline Pass@3 (Pass@1)</th>
-        <th>With-Skill Pass@3 (Pass@1)</th>
-        <th>Paired Win / Loss</th>
-        <th>Avg Attempts</th>
+        <th>Model · Protocol</th>
+        <th>Stage 1 Sandbox</th>
+        <th>Stage 2 OCCT Valid</th>
+        <th>Baseline Final Score</th>
+        <th>With-Skill Final Score</th>
         <th>Avg Wall Time</th>
         <th>Avg Input Tokens</th>
+        <th>Avg Shell Cmds</th>
+        <th>VLM Judge</th>
       </tr>
     </thead>
     <tbody>
-      {"".join(rows_html)}
+      {"".join(lb_rows_html)}
     </tbody>
   </table>
-  {off_table_html}
   <div class="controls">
     {"".join(model_btns)}
     <div class="sep"></div>
     <button class="flt active" onclick="setFilter('all', this)">All (106)</button>
-    <button class="flt" onclick="setFilter('skill_win', this)">Skill-Only Wins</button>
-    <button class="flt" onclick="setFilter('ws_fail', this)">With-Skill FAIL</button>
+    <button class="flt" onclick="setFilter('skill_win', this)">Skill Rubric Wins</button>
+    <button class="flt" onclick="setFilter('ws_sub6', this)">With-Skill &lt; 6/6</button>
     <button class="flt" onclick="setFilter('assembly', this)">Assemblies (69)</button>
     <button class="flt" onclick="setFilter('single', this)">Single Parts (37)</button>
     <button class="flt" onclick="setFilter('hard10', this)">Hard ≥10 Parts (21)</button>
@@ -470,29 +562,40 @@ function applyFilters() {{
     (DOCS / "index.html").write_text(page, encoding="utf-8")
 
 
-def build_slice_table_md(model: str, summary: dict, rel_prefix: str = "docs/benchmarks/muse/") -> str:
-    slice_labels = [
-        ("all", "All Tasks (106)"),
-        ("assembly", "Assemblies (69)"),
-        ("single", "Single Parts (37)"),
-        ("hard_10plus", "Hard Assemblies ≥10p (21)"),
-        ("holdout", "Holdout Split (96)"),
+def build_official_5slice_table_md(
+    model: str,
+    summary: dict,
+    records: dict[str, dict[str, dict]],
+    off_p3_recs: dict[str, dict[str, dict]],
+    off_s1_recs: dict[str, dict[str, dict]],
+    rel_prefix: str = "",
+) -> str:
+    all_tids = sorted(records.keys())
+    slice_defs = [
+        ("all", "All Tasks (106)", all_tids),
+        ("assembly", "Assemblies (69)", [t for t in all_tids if records[t]["with_skill"]["mode"] == "assembly"]),
+        ("single", "Single Parts (37)", [t for t in all_tids if records[t]["with_skill"]["mode"] != "assembly"]),
+        ("hard_10plus", "Hard Assemblies ≥10p (21)", [t for t in all_tids if int(records[t]["with_skill"]["expected_solids"]) >= 10]),
+        ("holdout", "Holdout Split (96)", [t for t in all_tids if records[t]["with_skill"]["split"] == "holdout"]),
     ]
-    p3 = summary["paired"]["pass_at_3"]
     lines = [
-        f"### `{model}` — 5-Slice Breakdown",
+        f"### `{model}` — 5-Slice Official MUSE & Efficiency Breakdown",
         "",
-        "| Slice | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Avg Attempts (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Slice | Stage 2 OCCT (`≤3-Try`, Base → Skill) | Official Final Score (`1-Try`, Base → Skill) | Official Final Score (`≤3-Try`, Base → Skill) | Avg Attempts | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    for skey, slabel in slice_labels:
+    for skey, slabel, tids in slice_defs:
         sb = summary["slices"][skey]["baseline"]
         sw = summary["slices"][skey]["with_skill"]
-        pp_diff = sw["pass_at_3_pct"] - sb["pass_at_3_pct"]
-        sign = "+" if pp_diff >= 0 else ""
+        o1_b = compute_official_slice_stats(tids, off_s1_recs, "baseline")
+        o1_w = compute_official_slice_stats(tids, off_s1_recs, "with_skill")
+        o3_b = compute_official_slice_stats(tids, off_p3_recs, "baseline")
+        o3_w = compute_official_slice_stats(tids, off_p3_recs, "with_skill")
         lines.append(
-            f"| **{slabel}** | `{sb['pass_at_3']} / {sb['n']}` ({sb['pass_at_3_pct']:.1f}%, p@1 `{sb['pass_at_1']}`) | "
-            f"**`{sw['pass_at_3']} / {sw['n']}` ({sw['pass_at_3_pct']:.1f}%, {sign}{pp_diff:.1f} pp, p@1 `{sw['pass_at_1']}`)** | "
+            f"| **{slabel}** | "
+            f"`{o3_b['s2']}/{o3_b['n']}` → **`{o3_w['s2']}/{o3_w['n']}`** | "
+            f"`{o1_b['final_pct']:.1f}%` → **`{o1_w['final_pct']:.1f}%`** ({fmt_pp(o1_b['final_pct'], o1_w['final_pct'])}) | "
+            f"`{o3_b['final_pct']:.1f}%` → **`{o3_w['final_pct']:.1f}%`** ({fmt_pp(o3_b['final_pct'], o3_w['final_pct'])}) | "
             f"`{sb['avg_attempts']:.2f} → {sw['avg_attempts']:.2f}` | "
             f"`{sb['avg_wall_s_total']:.1f}s → {sw['avg_wall_s_total']:.1f}s` (**{fmt_pct_delta(sb['avg_wall_s_total'], sw['avg_wall_s_total'])}**) | "
             f"`{sb['avg_in_tok_total']/1000.0:.1f}k → {sw['avg_in_tok_total']/1000.0:.1f}k` (**{fmt_pct_delta(sb['avg_in_tok_total'], sw['avg_in_tok_total'])}**) | "
@@ -502,10 +605,6 @@ def build_slice_table_md(model: str, summary: dict, rel_prefix: str = "docs/benc
     lines.extend([
         "",
         (
-            f"- **Paired Win/Loss (`{model}`, 106 tasks)**: Both Pass `{p3['both_pass']}` | "
-            f"**Skill-Only Win `{p3['skill_only_pass']}`** | Base-Only Win `{p3['base_only_pass']}` | Both Fail `{p3['both_fail']}`."
-        ),
-        (
             f"- **Visual Galleries (`{model}`)**: "
             f"[Interactive HTML Gallery]({rel_prefix}{model}/index.html) · "
             f"[Full 106-Task Markdown Index]({rel_prefix}{model}/GALLERY.md)"
@@ -514,52 +613,70 @@ def build_slice_table_md(model: str, summary: dict, rel_prefix: str = "docs/benc
     return "\n".join(lines)
 
 
-def build_official_muse_md(models: list[str]) -> str:
-    cats = [
-        "Assembly Readiness",
-        "Joint Design",
-        "Tolerance",
-        "Functional Adaptation",
-        "Usage Stability",
-        "Manufacturability",
+def build_hard14_section_md(subset: dict) -> str:
+    s1, p3 = subset["s1"], subset["p3"]
+    r1, r3 = subset["r1"], subset["r3"]
+    recs, eff = subset["records"], subset["eff"]
+    n = len(recs)
+    eb, ew = eff["baseline"], eff["with_skill"]
+    j_m = p3.get("judge_model") or "deepseek-v4.1-flash-1214"
+
+    top_rows = [
+        "| Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Avg Attempts | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    rows_top = [
-        "| Model | Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid & No-Overlap (Base → Skill) | Official Final Gated Rubric Score (Base → Skill) | VLM Judge |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: |",
-    ]
-    rows_cat = [
-        "| Model (Protocol) | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |",
+    cat_rows = [
+        "| Protocol | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
-    found_any = False
-    for m in models:
-        off_s1, off_p3, _ = load_official_bundle(m)
-        if not (off_s1 and off_p3):
-            continue
-        found_any = True
-        for lbl, ob in (("Single-Sample (`sample_1`)", off_s1), ("Best-of-3 (`Pass@3`)", off_p3)):
-            ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
-            dg = aw["official_final_gated_pct"] - ab["official_final_gated_pct"]
-            sgn = "+" if dg >= 0 else ""
-            j_m = ob.get("judge_model") or "gpt-6-luna"
-            rows_top.append(
-                f"| **`{m}`** | {lbl} | `{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106` | "
-                f"`{ab['stage2_all_pass']}/106` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/106` ({aw['stage2_all_pass_pct']:.1f}%)** | "
-                f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%` ({sgn}{dg:.1f} pp)** | `{j_m}` |"
-            )
-            cb, cw = ab["category_gated_pct"], aw["category_gated_pct"]
-            cat_cells = [f"`{cb[c]:.1f}%` → **`{cw[c]:.1f}%`**" for c in cats]
-            rows_cat.append(f"| **`{m}`** ({lbl}) | " + " | ".join(cat_cells) + " |")
-    if not found_any:
-        return ""
+    for lbl, ob in (("1st Attempt", s1), ("Up to 3 Attempts", p3)):
+        ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
+        top_rows.append(
+            f"| {lbl} | `{ab['stage1_sandbox_ok']}/{n} → {aw['stage1_sandbox_ok']}/{n}` | "
+            f"`{ab['stage2_all_pass']}/{n}` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/{n}` ({aw['stage2_all_pass_pct']:.1f}%)** | "
+            f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%`** ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])}) | "
+            f"`{eb['avg_attempts']:.2f} → {ew['avg_attempts']:.2f}` | "
+            f"`{eb['avg_wall_s_total']:.1f}s → {ew['avg_wall_s_total']:.1f}s` (**{fmt_pct_delta(eb['avg_wall_s_total'], ew['avg_wall_s_total'])}**) | "
+            f"`{eb['avg_in_tok_total']/1000:.1f}k → {ew['avg_in_tok_total']/1000:.1f}k` (**{fmt_pct_delta(eb['avg_in_tok_total'], ew['avg_in_tok_total'])}**) | "
+            f"`{round(eb['avg_out_tok_total']):,} → {round(ew['avg_out_tok_total']):,}` (**{fmt_pct_delta(eb['avg_out_tok_total'], ew['avg_out_tok_total'])}**) | "
+            f"`{eb['avg_cmds_total']:.1f} → {ew['avg_cmds_total']:.1f}` (**{fmt_pct_delta(eb['avg_cmds_total'], ew['avg_cmds_total'])}**) |"
+        )
+        cb, cw = ab["category_gated_pct"], aw["category_gated_pct"]
+        cat_rows.append(f"| {lbl} | " + " | ".join(f"`{cb[c]:.1f}%` → **`{cw[c]:.1f}%`**" for c in RUBRIC_CATEGORIES) + " |")
+
+    task_rows = [
+        "| Task ID | Parts | Split | Stage 2 OCCT (`≤3-Try`) | Official Rubric (`1-Try`) | Official Rubric (`≤3-Try`) | Wall Time (Base → Skill) | Input Tok (Base → Skill) | Output Tok (Base → Skill) | Shell Cmds |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for tid in sorted(recs.keys(), key=lambda t: (-int(recs[t]["with_skill"]["expected_solids"]), t)):
+        b, w = recs[tid]["baseline"], recs[tid]["with_skill"]
+        s2_b = "PASS" if _s2_ok(r3[tid]["baseline"]) else "FAIL"
+        s2_w = "PASS" if _s2_ok(r3[tid]["with_skill"]) else "FAIL"
+        rb1 = round(_gated_score(r1[tid]["baseline"]) * 6)
+        rw1 = round(_gated_score(r1[tid]["with_skill"]) * 6)
+        rb3 = round(_gated_score(r3[tid]["baseline"]) * 6)
+        rw3 = round(_gated_score(r3[tid]["with_skill"]) * 6)
+        task_rows.append(
+            f"| `{tid}` | {w['expected_solids']} | {w['split']} | "
+            f"`{s2_b}` → **`{s2_w}`** | `{rb1}/6` → **`{rw1}/6`** | `{rb3}/6` → **`{rw3}/6`** | "
+            f"`{b['wall_s_total']:.0f}s → {w['wall_s_total']:.0f}s` | "
+            f"`{(b.get('tokens_total') or {}).get('input_tokens', 0)/1000:.0f}k → {(w.get('tokens_total') or {}).get('input_tokens', 0)/1000:.0f}k` | "
+            f"`{round((b.get('tokens_total') or {}).get('output_tokens', 0)):,} → {round((w.get('tokens_total') or {}).get('output_tokens', 0)):,}` | "
+            f"`{(b.get('tokens_total') or {}).get('cmd_count', 0)} → {(w.get('tokens_total') or {}).get('cmd_count', 0)}` |"
+        )
+
     return (
-        "## Official MUSE 3-Stage Funnel & 6-Category VLM Rubric Evaluation\n\n"
-        "Evaluated through the full upstream [MUSE](https://github.com/dong7313/muse) 3-stage funnel across all **106 official cases** "
-        "(Stage 1 sandbox execution → Stage 2 OCCT watertight / manifold / `<= 1%` interpenetration-free gate → "
-        "Stage 3 blind 6-category `0/1` rubric scoring against per-case `evaluation_rubric.md` and ISO 4-view engineering drawings, max 10 concurrent workers):\n\n"
-        + "\n".join(rows_top)
+        f"## Pure-General Skill & Verifier — Hard-{n} Stress-Test Subset (`deepseek-v4.1-flash-1214`)\n\n"
+        f"Evaluated with the **100% pure-general `SKILL.md` (`9.8 KB`)** and **pure-general `cq_probe.py`** "
+        f"(`22` universal OCCT/physics checks, `0` domain-specific heuristic codes) inside isolated `/tmp` sandboxes "
+        f"(`0/{n}` snooping calls) across all 13 DeepSeek baseline-failed MUSE tasks + 44-part `bookshelf` + 4 representative tasks "
+        f"covering removed heuristic families (`chair_2_rocker`, `chair_3_double_back`, `laptop_stand_2`, `shoe_rack`), scored by the "
+        f"official MUSE 3-stage funnel (VLM Judge: `{j_m}`):\n\n"
+        + "\n".join(top_rows)
         + "\n\n"
-        + "\n".join(rows_cat)
+        + "\n".join(cat_rows)
+        + "\n\n"
+        + "\n".join(task_rows)
     )
 
 
@@ -567,56 +684,86 @@ def write_muse_benchmark_readme(
     models: list[str],
     summaries: dict[str, dict],
     records_by_model: dict[str, dict[str, dict[str, dict]]],
+    hard14: dict | None,
 ) -> None:
-    """Write full 5-slice tables, 6-category official rubric tables, and 17-task showcase to docs/benchmarks/muse/README.md."""
     primary = models[0]
-    lb_rows = [
-        "| Model | Baseline Pass@3 (Pass@1) | With-Skill Pass@3 (Pass@1) | Paired Win / Loss | Avg Attempts | Avg Wall Time | Avg Input Tokens | 106-Task Visual Gallery |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    off_bundles = {m: load_official_bundle(m) for m in models}
+
+    top_rows = [
+        "| Model | Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    cat_rows = [
+        "| Model (Protocol) | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for m in models:
-        s = summaries[m]["slices"]["all"]
-        b, w = s["baseline"], s["with_skill"]
-        p3 = summaries[m]["paired"]["pass_at_3"]
-        gain = w["pass_at_3_pct"] - b["pass_at_3_pct"]
-        lb_rows.append(
-            f"| **`{m}`** | `{b['pass_at_3']} / 106` ({b['pass_at_3_pct']:.1f}%, p@1 `{b['pass_at_1']}`) | "
-            f"**`{w['pass_at_3']} / 106` ({w['pass_at_3_pct']:.1f}%, +{gain:.1f} pp, p@1 `{w['pass_at_1']}`)** | "
-            f"`+{p3['skill_only_pass']} / -{p3['base_only_pass']}` | `{b['avg_attempts']:.2f} → {w['avg_attempts']:.2f}` | "
-            f"`{b['avg_wall_s_total']:.1f}s → {w['avg_wall_s_total']:.1f}s` | "
-            f"`{b['avg_in_tok_total']/1000:.1f}k → {w['avg_in_tok_total']/1000:.1f}k` | "
-            f"[HTML]({m}/index.html) · [MD]({m}/GALLERY.md) |"
-        )
+        off_s1, off_p3, _, _ = off_bundles[m]
+        if not (off_s1 and off_p3):
+            continue
+        s_all = summaries[m]["slices"]["all"]
+        eb, ew = s_all["baseline"], s_all["with_skill"]
+        for lbl, ob in (("1st Attempt", off_s1), ("Up to 3 Attempts", off_p3)):
+            ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
+            j_m = ob.get("judge_model") or "deepseek-v4.1-flash-1214"
+            top_rows.append(
+                f"| **`{m}`** | {lbl} | `{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106` | "
+                f"`{ab['stage2_all_pass']}/106` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/106` ({aw['stage2_all_pass_pct']:.1f}%)** | "
+                f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%`** ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])}) | "
+                f"`{eb['avg_wall_s_total']:.1f}s → {ew['avg_wall_s_total']:.1f}s` (**{fmt_pct_delta(eb['avg_wall_s_total'], ew['avg_wall_s_total'])}**) | "
+                f"`{eb['avg_in_tok_total']/1000:.1f}k → {ew['avg_in_tok_total']/1000:.1f}k` (**{fmt_pct_delta(eb['avg_in_tok_total'], ew['avg_in_tok_total'])}**) | "
+                f"`{round(eb['avg_out_tok_total']):,} → {round(ew['avg_out_tok_total']):,}` (**{fmt_pct_delta(eb['avg_out_tok_total'], ew['avg_out_tok_total'])}**) | "
+                f"`{eb['avg_cmds_total']:.1f} → {ew['avg_cmds_total']:.1f}` (**{fmt_pct_delta(eb['avg_cmds_total'], ew['avg_cmds_total'])}**) | "
+                f"`{j_m}` | [HTML]({m}/index.html) · [MD]({m}/GALLERY.md) |"
+            )
+            cb, cw = ab["category_gated_pct"], aw["category_gated_pct"]
+            cat_rows.append(
+                f"| **`{m}`** ({lbl}) | "
+                + " | ".join(f"`{cb[c]:.1f}%` → **`{cw[c]:.1f}%`**" for c in RUBRIC_CATEGORIES)
+                + " |"
+            )
 
-    per_model_tables = "\n\n".join(build_slice_table_md(m, summaries[m], rel_prefix="") for m in models)
-    official_muse_md = build_official_muse_md(models)
+    per_model_tables = "\n\n".join(
+        build_official_5slice_table_md(m, summaries[m], records_by_model[m], off_bundles[m][2], off_bundles[m][3], rel_prefix="")
+        for m in models
+    )
 
-    show_recs = records_by_model[primary]
-    show_pass_cnt = sum(1 for tid, _, _ in SHOWCASE_17 if show_recs[tid]["with_skill"]["pass_preflight"])
+    hard14_md = ("\n\n" + build_hard14_section_md(hard14)) if hard14 else ""
+
+    off_primary_p3 = off_bundles[primary][2]
     show_cards = []
     for idx, (tid, title, part_lbl) in enumerate(SHOWCASE_17, 1):
+        rub_note = ""
+        if tid in off_primary_p3:
+            rb = round(_gated_score(off_primary_p3[tid]["baseline"]) * 6)
+            rw = round(_gated_score(off_primary_p3[tid]["with_skill"]) * 6)
+            rub_note = f", Official Rubric `{rb}/6 → {rw}/6`"
         show_cards.extend([
-            f"### {idx}. {title} (`{tid}`, {part_lbl})",
+            f"### {idx}. {title} (`{tid}`, {part_lbl}{rub_note})",
             "",
             f"![{title}]({primary}/comparisons/compare_{tid}.png)",
             "",
         ])
 
-    detail_md = f"""# MUSE 106-Task Benchmark — Detailed Multi-Model Report
+    detail_md = f"""# MUSE 106-Task Benchmark — Official 3-Stage & Efficiency Report
 
-[← Back to Main README](../../../README.md) · [Open Interactive Multi-Model Hub (`docs/index.html`)](../../index.html)
+[← Back to Main README](../../../README.md) · [Open Interactive Visual Hub (`docs/index.html`)](../../index.html)
 
-Full evaluation across **all 106 official [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery tasks** (`codex` / `claude`, `high` reasoning effort, max 10 concurrent workers) under symmetric `fresh_pass@3_no_resume` protocol (up to 3 independent attempts from clean working directories, stopping on first pass).
+Evaluated across **all 106 official [MUSE](https://dong7313.github.io/muse-benchmark/) CadQuery tasks** using the upstream **3-stage funnel** (Stage 1 Sandbox Execution → Stage 2 OCCT Watertight / Manifold / `<= 1%` Interpenetration-Free Gate → Stage 3 Blind 6-Category `0/1` VLM Rubric Judge with Stage 1/2 zero-gating), paired with end-to-end execution efficiency metrics (`Wall Time`, `Input Tokens`, `Output Tokens`, `Shell Cmds`).
 
-## Deterministic Physics & Geometry Preflight Summary
+## Official MUSE 3-Stage Funnel & Efficiency Summary (106 Tasks)
 
-{chr(10).join(lb_rows)}
+{chr(10).join(top_rows)}
 
-{per_model_tables}
+## Official 6-Category VLM Rubric Breakdown (106 Tasks)
 
-{official_muse_md}
+{chr(10).join(cat_rows)}
 
-## 17-Task Representative Visual Showcase (`{primary}`, {show_pass_cnt} / 17 PASS)
+## Per-Model 5-Slice Official MUSE & Efficiency Breakdown
+
+{per_model_tables}{hard14_md}
+
+## 17-Task Representative Visual Showcase (`{primary}`)
 
 Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Skill**. Browse all 106 tasks per model in [`docs/index.html`](../../index.html).
 
@@ -629,43 +776,67 @@ def update_readme(
     models: list[str],
     summaries: dict[str, dict],
     records_by_model: dict[str, dict[str, dict[str, dict]]],
+    hard14: dict | None,
 ) -> None:
-    write_muse_benchmark_readme(models, summaries, records_by_model)
+    write_muse_benchmark_readme(models, summaries, records_by_model, hard14)
 
     primary = models[0]
-    p_all = summaries[primary]["slices"]["all"]["with_skill"]
-    p_pass, p_pct = p_all["pass_at_3"], p_all["pass_at_3_pct"]
-
     summary_rows = [
-        "| Model | Preflight Pass@1 | Preflight Pass@3 | Official Rubric (`sample_1`) | Official Rubric (`Pass@3`) | Time / Input Tok Δ | Gallery |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Model | Stage 1 Sandbox (`≤3-Try`) | Stage 2 OCCT Valid (`≤3-Try`) | Official Final Score (`1-Try`) | Official Final Score (`≤3-Try`) | Wall Time Δ | Input Tok Δ | Output Tok Δ | Shell Cmds Δ | Gallery |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     hl_parts = []
     for m in models:
         s = summaries[m]["slices"]["all"]
         b, w = s["baseline"], s["with_skill"]
-        gain_p3 = w["pass_at_3_pct"] - b["pass_at_3_pct"]
-        hl_parts.append(f"**{w['pass_at_3']}/106 ({w['pass_at_3_pct']:.1f}%)** on `{m}`")
-
-        off_s1, off_p3, _ = load_official_bundle(m)
+        off_s1, off_p3, _, _ = load_official_bundle(m)
         if off_s1 and off_p3:
-            s1_b = off_s1["arms"]["baseline"]["official_final_gated_pct"]
-            s1_w = off_s1["arms"]["with_skill"]["official_final_gated_pct"]
-            p3_b = off_p3["arms"]["baseline"]["official_final_gated_pct"]
-            p3_w = off_p3["arms"]["with_skill"]["official_final_gated_pct"]
-            s1_cell = f"`{s1_b:.1f}%` → **`{s1_w:.1f}%`**"
-            p3_cell = f"`{p3_b:.1f}%` → **`{p3_w:.1f}%`**"
+            b1, w1 = off_s1["arms"]["baseline"], off_s1["arms"]["with_skill"]
+            b3, w3 = off_p3["arms"]["baseline"], off_p3["arms"]["with_skill"]
+            s1_s = f"`{b3['stage1_sandbox_ok']}/106` → **`{w3['stage1_sandbox_ok']}/106`**"
+            s2_s = f"`{b3['stage2_all_pass']}/106` → **`{w3['stage2_all_pass']}/106`**"
+            f1_s = f"`{b1['official_final_gated_pct']:.1f}%` → **`{w1['official_final_gated_pct']:.1f}%`**"
+            f3_s = f"`{b3['official_final_gated_pct']:.1f}%` → **`{w3['official_final_gated_pct']:.1f}%`**"
+            hl_parts.append(
+                f"**{w1['official_final_gated_pct']:.1f}%** `1-Try` / **{w3['official_final_gated_pct']:.1f}%** `≤3-Try` on `{m}`"
+            )
         else:
-            s1_cell = "—"
-            p3_cell = "—"
+            s1_s = s2_s = f1_s = f3_s = "—"
 
         dt = fmt_pct_delta(b["avg_wall_s_total"], w["avg_wall_s_total"])
         di = fmt_pct_delta(b["avg_in_tok_total"], w["avg_in_tok_total"])
+        do = fmt_pct_delta(b["avg_out_tok_total"], w["avg_out_tok_total"])
+        dc = fmt_pct_delta(b["avg_cmds_total"], w["avg_cmds_total"])
         summary_rows.append(
-            f"| **`{m}`** | `{b['pass_at_1']}/106` → **`{w['pass_at_1']}/106`** | "
-            f"`{b['pass_at_3']}/106` → **`{w['pass_at_3']}/106`** (+{gain_p3:.1f} pp) | "
-            f"{s1_cell} | {p3_cell} | `{dt}` / `{di}` | "
+            f"| **`{m}`** | {s1_s} | {s2_s} | {f1_s} | {f3_s} | `{dt}` | `{di}` | `{do}` | `{dc}` | "
             f"[HTML](docs/benchmarks/muse/{m}/index.html) · [MD](docs/benchmarks/muse/{m}/GALLERY.md) |"
+        )
+
+    hard14_block = ""
+    if hard14:
+        s1, p3 = hard14["s1"], hard14["p3"]
+        eb, ew = hard14["eff"]["baseline"], hard14["eff"]["with_skill"]
+        n = len(hard14["records"])
+        b1, w1 = s1["arms"]["baseline"], s1["arms"]["with_skill"]
+        b3, w3 = p3["arms"]["baseline"], p3["arms"]["with_skill"]
+        hard14_block = (
+            f"\n### Pure-General Skill & Verifier — Hard-{n} Stress-Test (`deepseek-v4.1-flash-1214`, `0` Domain Heuristics, `0/{n}` Snooping)\n\n"
+            f"| Protocol | Stage 1 Sandbox | Stage 2 OCCT Valid | Official Final Score (VLM Rubric) | Wall Time | Input Tokens | Output Tokens | Shell Cmds |\n"
+            f"| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |\n"
+            f"| 1st Attempt | `{b1['stage1_sandbox_ok']}/{n} → {w1['stage1_sandbox_ok']}/{n}` | "
+            f"`{b1['stage2_all_pass']}/{n} → {w1['stage2_all_pass']}/{n}` | "
+            f"`{b1['official_final_gated_pct']:.1f}%` → **`{w1['official_final_gated_pct']:.1f}%`** ({fmt_pp(b1['official_final_gated_pct'], w1['official_final_gated_pct'])}) | "
+            f"`{eb['avg_wall_s_total']:.1f}s → {ew['avg_wall_s_total']:.1f}s` (`{fmt_pct_delta(eb['avg_wall_s_total'], ew['avg_wall_s_total'])}`) | "
+            f"`{eb['avg_in_tok_total']/1000:.0f}k → {ew['avg_in_tok_total']/1000:.0f}k` (`{fmt_pct_delta(eb['avg_in_tok_total'], ew['avg_in_tok_total'])}`) | "
+            f"`{round(eb['avg_out_tok_total']):,} → {round(ew['avg_out_tok_total']):,}` (`{fmt_pct_delta(eb['avg_out_tok_total'], ew['avg_out_tok_total'])}`) | "
+            f"`{eb['avg_cmds_total']:.1f} → {ew['avg_cmds_total']:.1f}` (`{fmt_pct_delta(eb['avg_cmds_total'], ew['avg_cmds_total'])}`) |\n"
+            f"| Up to 3 Attempts | `{b3['stage1_sandbox_ok']}/{n} → {w3['stage1_sandbox_ok']}/{n}` | "
+            f"`{b3['stage2_all_pass']}/{n} → {w3['stage2_all_pass']}/{n}` | "
+            f"`{b3['official_final_gated_pct']:.1f}%` → **`{w3['official_final_gated_pct']:.1f}%`** ({fmt_pp(b3['official_final_gated_pct'], w3['official_final_gated_pct'])}) | "
+            f"`{eb['avg_wall_s_total']:.1f}s → {ew['avg_wall_s_total']:.1f}s` (`{fmt_pct_delta(eb['avg_wall_s_total'], ew['avg_wall_s_total'])}`) | "
+            f"`{eb['avg_in_tok_total']/1000:.0f}k → {ew['avg_in_tok_total']/1000:.0f}k` (`{fmt_pct_delta(eb['avg_in_tok_total'], ew['avg_in_tok_total'])}`) | "
+            f"`{round(eb['avg_out_tok_total']):,} → {round(ew['avg_out_tok_total']):,}` (`{fmt_pct_delta(eb['avg_out_tok_total'], ew['avg_out_tok_total'])}`) | "
+            f"`{eb['avg_cmds_total']:.1f} → {ew['avg_cmds_total']:.1f}` (`{fmt_pct_delta(eb['avg_cmds_total'], ew['avg_cmds_total'])}`) |\n"
         )
 
     show_cards = []
@@ -681,14 +852,14 @@ def update_readme(
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![CAD Backend](https://img.shields.io/badge/CAD-CadQuery%20%7C%20FreeCAD-0A7E8C)](#quick-start)
-[![Benchmark](https://img.shields.io/badge/MUSE-{p_pass}%2F106%20({p_pct:.1f}%25)-2EA44F)](#benchmark-summary-muse-106-tasks)
+[![Benchmark](https://img.shields.io/badge/MUSE%20Official-3--Stage%20Funnel-2EA44F)](#benchmark-summary-muse-106-tasks)
 [![Skill](https://img.shields.io/badge/skill-zero--dependency-success)](#quick-start)
 
 Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
-- **Drop-in Agent Skill**: Concise 56-line `SKILL.md` + on-demand references; requires only Python stdlib and the host CAD kernel.
-- **Deterministic Geometry & Assembly Preflight**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), `DISCONNECTED_ASSEMBLY` per-part gap/`dxyz` vectors, coaxial mating holes, anti-tipping stability, and STEP round-trip validity with compact `~376 B` pass output.
-- **Benchmark-Agnostic**: Zero benchmark-specific leakage (`35/35` unit tests), achieving {", ".join(hl_parts)} on the full 106-task [MUSE](https://dong7313.github.io/muse-benchmark/) benchmark.
+- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`9.8 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
+- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching {", ".join(hl_parts)}.
 
 ## Quick Start
 
@@ -702,13 +873,13 @@ python3 skills/cad-engineering/scripts/cad_kit.py check-cq model.py --render  # 
 
 ## Benchmark Summary (MUSE 106 Tasks)
 
-Evaluated across all **106 official MUSE CadQuery tasks** (`fresh_pass@3_no_resume`, `baseline` vs. `with_skill`, max 10 workers) under both deterministic OCCT physics preflight and the official 3-stage VLM rubric funnel:
+Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_skill`, max 10 workers) using the **official MUSE 3-stage funnel** (Stage 1 Sandbox → Stage 2 OCCT Watertight/Manifold/`<=1%` Overlap-Free → Stage 3 Blind 6-Category VLM Rubric with Stage 1/2 zero-gating) plus execution efficiency (`Wall Time`, `Input Tokens`, `Output Tokens`, `Shell Cmds`):
 
-- **Interactive Multi-Model Visual Hub**: [`docs/index.html`](docs/index.html) (offline side-by-side 106-task viewer)
-- **Full 5-Slice & 6-Category Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
+- **Interactive Visual Hub**: [`docs/index.html`](docs/index.html) (offline side-by-side 106-task viewer)
+- **Full Official 6-Category Rubric & 5-Slice Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
 
 {chr(10).join(summary_rows)}
-
+{hard14_block}
 ## Visual Highlights
 
 Representative 3-column renders (**Official MUSE Reference | Baseline | With-Skill**). Browse all 106 tasks in [`docs/index.html`](docs/index.html).
@@ -719,11 +890,10 @@ Representative 3-column renders (**Official MUSE Reference | Baseline | With-Ski
 
 ```bash
 # Run 106-task MUSE generation (supports --runner codex or --runner claude)
-python experiments/run_muse_model.py --runner codex --model gpt-6.2-sol --workers 10
 python experiments/run_muse_model.py --runner claude --model deepseek-v4.1-flash-1214 --api-model deepseek/deepseek-v4.1-flash --workers 10
 
 # Run official 3-stage MUSE evaluation & 6-category VLM rubric judge
-python experiments/run_muse_official_eval.py --models deepseek-v4.1-flash-1214 --judge-runner claude --judge-model deepseek-v4.1-flash-1214 --workers 10
+python experiments/run_muse_official_eval.py --models deepseek-v4.1-flash-1214 --judge-runner claude --judge-model deepseek-v4.1-flash-1214 --judge-api-model deepseek/deepseek-v4.1-flash --workers 10
 
 # Rebuild docs/ galleries & READMEs, then run lint & unit tests
 python scripts/build_docs_galleries.py
@@ -735,14 +905,13 @@ make lint && make compile-check && make test
 ```text
 cad-engineering-skill/
 ├── skills/cad-engineering/    # Self-contained agent skill (SKILL.md, references/, scripts/cad_kit.py)
-├── docs/                      # Offline multi-model hub (index.html) & per-model 106-task galleries
+├── docs/                      # Offline visual hub (index.html) & 106-task benchmark gallery
 ├── experiments/               # Multi-benchmark adapters, runners & official 3-stage MUSE evaluator
 ├── scripts/                   # VTK B-rep renderer, ISO 4-view drawing renderer & docs builder
 ├── data/                      # Task catalogs & release manifests
 └── tests/                     # Unit tests for toolkit & benchmark agnosticism (35 tests)
 ```
 """
-    _ = re.compile(r"^# CAD Engineering Skill")
     README.write_text(readme_md, encoding="utf-8")
 
 
@@ -757,6 +926,9 @@ def main() -> None:
             legacy.unlink()
 
     DOCS_MUSE.mkdir(parents=True, exist_ok=True)
+    for stale in list(DOCS_MUSE.iterdir()):
+        if stale.is_dir() and stale.name not in models:
+            shutil.rmtree(stale)
     summaries: dict[str, dict] = {}
     records_by_model: dict[str, dict[str, dict[str, dict]]] = {}
 
@@ -768,9 +940,13 @@ def main() -> None:
     for m in models:
         verify_and_sync_model_docs(m, summaries[m], records_by_model[m], models)
 
+    hard14 = load_subset_bundle(HARD14_SUBSET) if HARD14_SUBSET else None
     write_multi_model_hub(models, summaries, records_by_model)
-    update_readme(models, summaries, records_by_model)
-    print(f"DOCS_SYNC_OK: synchronized models={models} (106 PNGs each + docs/index.html + README.md + docs/benchmarks/muse/README.md)")
+    update_readme(models, summaries, records_by_model, hard14)
+    print(
+        f"DOCS_SYNC_OK: synchronized models={models} hard14={'yes' if hard14 else 'no'} "
+        "(106 PNGs each + docs/index.html + README.md + docs/benchmarks/muse/README.md)"
+    )
 
 
 if __name__ == "__main__":

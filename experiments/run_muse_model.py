@@ -14,6 +14,7 @@ import html
 import json
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -314,7 +315,9 @@ class MuseModelRunner:
         events_path = attempt_dir / "events.jsonl"
         stderr_path = attempt_dir / "stderr.log"
         run_cwd: str | None = None
+        sandbox_dir: Path | None = None
         if self.runner == "claude":
+            sandbox_dir = Path(tempfile.mkdtemp(prefix="muse_job_"))
             cmd = [
                 CLAUDE_BIN,
                 "-p",
@@ -332,7 +335,7 @@ class MuseModelRunner:
                 "stream-json",
                 "--verbose",
             ]
-            run_cwd = str(attempt_dir)
+            run_cwd = str(sandbox_dir)
         else:
             cmd = [
                 CODEX_BIN,
@@ -377,6 +380,14 @@ class MuseModelRunner:
             ]
             events_path.write_text("\n".join(kept) + ("\n" if kept else ""), encoding="utf-8")
 
+        if sandbox_dir is not None:
+            try:
+                for pat in ("*.py", "*.step", "*.stp", "*.stl"):
+                    for f in sandbox_dir.glob(pat):
+                        if f.is_file():
+                            shutil.copy2(f, attempt_dir / f.name)
+            finally:
+                shutil.rmtree(sandbox_dir, ignore_errors=True)
         (attempt_dir / "exit_code.txt").write_text(f"{rc}\n", encoding="utf-8")
         if rc == 124 and not (attempt_dir / "solution.py").is_file():
             pinfo = {

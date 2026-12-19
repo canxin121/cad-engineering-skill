@@ -13,7 +13,7 @@ Enumerate before coding:
 ## 2. Independence, Shells & CadQuery Export
 
 - **Separate solids**: Model each distinct physical part as its own closed solid; use `.union()`/`.fuse()` only for monolithic features of one part.
-- **High-curvature hollow shells**: If `.shell(-t)` fails on twisted/corrugated lofts, build dual outer/inner lofted solids with an explicit solid bottom floor and boolean `.cut()`.
+- **High-curvature hollow shells**: If `.shell(-t)` fails on high-curvature multi-section lofts, build dual outer/inner lofted skins with an explicit bottom floor and sew/boolean into a closed solid.
 - **CadQuery `result` contract**: Export multi-part assemblies as **`cq.Compound`** (`cq.Compound.makeCompound(solids)` or `assy.toCompound()`)—never raw `cq.Assembly`. Single parts export `cq.Workplane` or `cq.Solid`. Always `import math` explicitly.
 
 ## 3. Clearances, Interference & Stability

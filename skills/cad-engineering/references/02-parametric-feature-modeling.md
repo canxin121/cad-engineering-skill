@@ -22,7 +22,7 @@ Rules for editable history-based modeling (FreeCAD `PartDesign`, `Part` CSG, `Sk
 - **Involute spline**: Default $30^\circ$ pressure angle and $1.25\,m$ radial tooth height (vs. $20^\circ$ / $2.25\,m$ for spur gears).
 - **Sweeps/Pipes (`AdditivePipe`)**: Profile normal to path start; `Frenet`/`CorrectedFrenet` for 3D helical paths vs. `Fixed` for planar elbows; enforce `bend_radius > pipe_outer_radius`.
 - **Springs & Impellers**: Helical springs via `AdditiveHelix` vs. disc (Belleville) springs via revolved conical annulus; impellers via revolved hub + lofted/swept blade + `PolarPattern`.
-- **Dense/twisted hollow shells (CadQuery)**: Build planar closed spline wires for outer (`z=0..H`) and inner (`z=base..H`, offset inward along local normal); loft open skins via `BRepOffsetAPI_ThruSections(False, True)`, cap outer bottom, inner floor, and top annulus with `cq.Face.makeFromWires(...)`, and sew with `BRepBuilderAPI_Sewing(1e-3)` -> `BRepBuilderAPI_MakeSolid` -> `ShapeFix_Solid` (~3s vs. >60s hang for `makeLoft(ruled=False)` + `.cut()`).
+- **High-curvature multi-section hollow shells (CadQuery)**: Build planar closed spline wires for outer (`z=0..H`) and inner (`z=base..H`, offset inward along local normal); loft open skins via `BRepOffsetAPI_ThruSections(False, True)`, cap outer bottom, inner floor, and top annulus with `cq.Face.makeFromWires(...)`, and sew with `BRepBuilderAPI_Sewing(1e-3)` -> `BRepBuilderAPI_MakeSolid` -> `ShapeFix_Solid` (~3s vs. >60s hang for `makeLoft(ruled=False)` + `.cut()`).
 
 ## 4. Sketcher Hygiene & Headless FreeCAD 1.x API
 
