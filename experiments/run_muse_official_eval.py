@@ -341,21 +341,27 @@ def run_stage12_and_drawing(
     if is_render_only:
         cand_png = (arm_dir / "official_vtk_sample1.png") if use_s1_separate else (tdir / ("bl_vtk.png" if arm == "baseline" else "ws_vtk.png"))
         if (not cand_png.is_file() or cand_png.stat().st_size < 1000) and sol_path is not None and s12.get("sandbox_ok"):
-            subprocess.run(
-                [CQ_PY, str(VTK_SCRIPT), str(sol_path), str(cand_png), "#4a86c8", "-50", "24"],
-                capture_output=True,
-                timeout=150,
-                check=False,
-            )
+            try:
+                subprocess.run(
+                    [CQ_PY, str(VTK_SCRIPT), str(sol_path), str(cand_png), "#4a86c8", "-50", "24"],
+                    capture_output=True,
+                    timeout=120,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                pass
     else:
         cand_png = (arm_dir / "official_4view_sample1.png") if use_s1_separate else (arm_dir / "official_4view.png")
         if (not cand_png.is_file() or cand_png.stat().st_size < 1000) and sol_path is not None and s12.get("sandbox_ok"):
-            subprocess.run(
-                [CQ_PY, str(FOURVIEW_SCRIPT), str(sol_path), str(cand_png), tid],
-                capture_output=True,
-                timeout=150,
-                check=False,
-            )
+            try:
+                subprocess.run(
+                    [CQ_PY, str(FOURVIEW_SCRIPT), str(sol_path), str(cand_png), tid],
+                    capture_output=True,
+                    timeout=120,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                pass
 
     s12["is_render_only"] = is_render_only
     s12["reference_visual_png"] = str(ref_white)

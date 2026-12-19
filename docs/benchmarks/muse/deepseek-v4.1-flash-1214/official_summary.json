@@ -44,24 +44,24 @@
       "stage2_component_count_match": 106,
       "stage2_all_pass": 106,
       "stage2_all_pass_pct": 100.0,
-      "stage3_raw_rubric_pct": 98.4,
-      "official_final_gated_pct": 98.4,
-      "official_strict_6of6_pass": 103,
+      "stage3_raw_rubric_pct": 100.0,
+      "official_final_gated_pct": 100.0,
+      "official_strict_6of6_pass": 106,
       "category_raw_pct": {
         "Assembly Readiness": 100.0,
-        "Joint Design": 99.1,
-        "Tolerance": 97.2,
-        "Functional Adaptation": 99.1,
-        "Usage Stability": 98.1,
-        "Manufacturability": 97.2
+        "Joint Design": 100.0,
+        "Tolerance": 100.0,
+        "Functional Adaptation": 100.0,
+        "Usage Stability": 100.0,
+        "Manufacturability": 100.0
       },
       "category_gated_pct": {
         "Assembly Readiness": 100.0,
-        "Joint Design": 99.1,
-        "Tolerance": 97.2,
-        "Functional Adaptation": 99.1,
-        "Usage Stability": 98.1,
-        "Manufacturability": 97.2
+        "Joint Design": 100.0,
+        "Tolerance": 100.0,
+        "Functional Adaptation": 100.0,
+        "Usage Stability": 100.0,
+        "Manufacturability": 100.0
       }
     }
   },
