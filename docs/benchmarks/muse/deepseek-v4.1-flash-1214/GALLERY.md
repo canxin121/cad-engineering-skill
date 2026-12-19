@@ -3,7 +3,7 @@
 - **Model**: `deepseek-v4.1-flash-1214` (up to 3 independent attempts, stopping on first pass)
 - **Official MUSE 3-Stage — 1st Attempt (Judge: `deepseek-v4.1-flash-1214`)**: Stage 1 Sandbox `65/106 → 102/106` | Stage 2 OCCT Valid `63/106 → 100/106` | **Official Final Score `59.3%` → `93.4%` (+34.1 pp)**
 - **Official MUSE 3-Stage — Up to 3 Attempts (Judge: `deepseek-v4.1-flash-1214`)**: Stage 1 Sandbox `97/106 → 106/106` | Stage 2 OCCT Valid `97/106 → 106/106` | **Official Final Score `90.6%` → `100.0%` (+9.4 pp)**
-- **Execution Efficiency (Base → Skill)**: Wall Time `657.3s → 368.2s` (**-44.0%**) | Input Tokens `1193.9k → 198.6k` (**-83.4%**) | Output Tokens `32,846 → 19,687` (**-40.1%**) | Shell Cmds `28.67 → 4.47` (**-84.4%**)
+- **Execution Efficiency (Base → Skill)**: Wall Time `657.3s → 362.6s` (**-44.8%**) | Input Tokens `1193.9k → 194.5k` (**-83.7%**) | Output Tokens `32,846 → 19,750` (**-39.9%**) | Shell Cmds `28.67 → 4.37` (**-84.8%**)
 - **Interactive Offline HTML Gallery**: Open `docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html` or top-level `docs/index.html`.
 
 | # | Task ID | Split | Parts | Stage 2 OCCT (Base → Skill) | Official Rubric (`1-Try`) | Official Rubric (`≤3-Try`) | Wall Time (Base → Skill) | Input Tok (Base → Skill) | Actual BBox (mm) |
@@ -19,7 +19,7 @@
 | 9 | [`chair_3_kids`](comparisons/compare_chair_3_kids.png) | dev | 24 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `292s → 540s` | `372k → 452k` | `322.0 × 316.0 × 440.0` |
 | 10 | [`coat_rack`](comparisons/compare_coat_rack.png) | holdout | 23 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 276s` | `3534k → 159k` | `530.0 × 360.0 × 1700.0` |
 | 11 | [`chair_3_wide_back`](comparisons/compare_chair_3_wide_back.png) | holdout | 22 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `230s → 863s` | `426k → 356k` | `430.0 × 420.0 × 650.0` |
-| 12 | [`over_the_door_hook`](comparisons/compare_over_the_door_hook.png) | holdout | 21 | `FAIL` → **`PASS`** | `0/6` → **`0/6`** | `0/6` → **`6/6`** | `1620s → 1620s` | `2722k → 435k` | `142.0 × 860.0 × 300.0` |
+| 12 | [`over_the_door_hook`](comparisons/compare_over_the_door_hook.png) | holdout | 21 | `FAIL` → **`PASS`** | `0/6` → **`0/6`** | `0/6` → **`6/6`** | `1620s → 1080s` | `2722k → 139k` | `142.0 × 860.0 × 300.0` |
 | 13 | [`chair_3_stool`](comparisons/compare_chair_3_stool.png) | holdout | 20 | `PASS` → **`PASS`** | `6/6` → **`0/6`** | `6/6` → **`6/6`** | `540s → 1006s` | `1290k → 101k` | `410.0 × 400.0 × 450.0` |
 | 14 | [`stool_bar_square`](comparisons/compare_stool_bar_square.png) | holdout | 13 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `213s → 300s` | `330k → 110k` | `312.0 × 312.0 × 738.0` |
 | 15 | [`stool_hex_bar`](comparisons/compare_stool_hex_bar.png) | holdout | 13 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `182s → 462s` | `588k → 258k` | `344.0 × 344.0 × 720.0` |
@@ -90,7 +90,7 @@
 | 80 | [`pegboard_slot`](comparisons/compare_pegboard_slot.png) | holdout | 1 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `653s → 157s` | `1140k → 80k` | `600.0 × 400.0 × 5.0` |
 | 81 | [`pegboard_tray`](comparisons/compare_pegboard_tray.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `101s → 111s` | `56k → 98k` | `600.0 × 400.0 × 25.0` |
 | 82 | [`pen_holder`](comparisons/compare_pen_holder.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `32s → 39s` | `69k → 77k` | `100.0 × 100.0 × 150.0` |
-| 83 | [`pen_holder_print_fluted_square`](comparisons/compare_pen_holder_print_fluted_square.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `138s → 254s` | `109k → 270k` | `86.0 × 86.0 × 116.0` |
+| 83 | [`pen_holder_print_fluted_square`](comparisons/compare_pen_holder_print_fluted_square.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `138s → 197s` | `109k → 123k` | `86.0 × 86.0 × 116.0` |
 | 84 | [`pen_holder_print_round_ribbed`](comparisons/compare_pen_holder_print_round_ribbed.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `69s → 48s` | `117k → 79k` | `86.0 × 86.0 × 118.0` |
 | 85 | [`pen_holder_print_tri_cluster`](comparisons/compare_pen_holder_print_tri_cluster.png) | holdout | 1 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `105s → 71s` | `88k → 94k` | `88.0 × 83.4 × 108.0` |
 | 86 | [`toothbrush_holder`](comparisons/compare_toothbrush_holder.png) | holdout | 1 | `FAIL` → **`PASS`** | `0/6` → **`6/6`** | `0/6` → **`6/6`** | `1620s → 540s` | `2342k → 296k` | `200.0 × 100.0 × 80.0` |

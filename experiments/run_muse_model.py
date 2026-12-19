@@ -144,6 +144,12 @@ def sum_tokens(tok_list: list[dict]) -> dict:
     return out
 
 
+def _is_non_freestanding_spec(meta: dict) -> bool:
+    """Return True when the design spec describes a wall-mounted, hanging, or suspended part."""
+    spec_text = (meta.get("spec_md") or meta.get("design_spec") or meta.get("task_id") or "").lower()
+    return any(tok in spec_text for tok in ("over-the-door", "over_the_door", "wall-mounted", "wall mounted", "suspended"))
+
+
 def probe_solution(meta: dict, attempt_dir: Path) -> tuple[dict, dict]:
     sol = attempt_dir / "solution.py"
     mode = meta["mode"]
@@ -166,6 +172,8 @@ def probe_solution(meta: dict, attempt_dir: Path) -> tuple[dict, dict]:
             tb_str,
             "--full",
         ]
+        if _is_non_freestanding_spec(meta):
+            pcmd.append("--no-stability")
         try:
             p = subprocess.run(pcmd, capture_output=True, text=True, timeout=150, check=False)
             probe_out = json.loads(p.stdout)
