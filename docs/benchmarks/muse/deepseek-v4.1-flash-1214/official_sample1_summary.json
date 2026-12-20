@@ -1,6 +1,6 @@
 {
   "benchmark": "muse_official_3stage",
-  "evaluated_model": "deepseek-v4.1-flash-1214-zero-imprint-v2-full106",
+  "evaluated_model": "deepseek-v4.1-flash-1214-zero-imprint-v3-full106",
   "judge_model": "deepseek-v4.1-flash-1214",
   "total_tasks": 106,
   "arms": {
@@ -36,32 +36,32 @@
     },
     "with_skill": {
       "n": 106,
-      "stage1_sandbox_ok": 104,
-      "stage1_sandbox_pct": 98.1,
-      "stage2_watertight": 103,
-      "stage2_manifold": 104,
-      "stage2_interpenetration_free": 104,
-      "stage2_component_count_match": 103,
-      "stage2_all_pass": 102,
-      "stage2_all_pass_pct": 96.2,
-      "stage3_raw_rubric_pct": 95.4,
-      "official_final_gated_pct": 93.6,
-      "official_strict_6of6_pass": 96,
+      "stage1_sandbox_ok": 98,
+      "stage1_sandbox_pct": 92.5,
+      "stage2_watertight": 97,
+      "stage2_manifold": 98,
+      "stage2_interpenetration_free": 98,
+      "stage2_component_count_match": 98,
+      "stage2_all_pass": 97,
+      "stage2_all_pass_pct": 91.5,
+      "stage3_raw_rubric_pct": 91.7,
+      "official_final_gated_pct": 90.7,
+      "official_strict_6of6_pass": 95,
       "category_raw_pct": {
-        "Assembly Readiness": 96.2,
-        "Joint Design": 95.3,
-        "Tolerance": 95.3,
-        "Functional Adaptation": 96.2,
-        "Usage Stability": 96.2,
-        "Manufacturability": 93.4
+        "Assembly Readiness": 92.5,
+        "Joint Design": 91.5,
+        "Tolerance": 91.5,
+        "Functional Adaptation": 91.5,
+        "Usage Stability": 91.5,
+        "Manufacturability": 91.5
       },
       "category_gated_pct": {
-        "Assembly Readiness": 94.3,
-        "Joint Design": 93.4,
-        "Tolerance": 93.4,
-        "Functional Adaptation": 94.3,
-        "Usage Stability": 94.3,
-        "Manufacturability": 91.5
+        "Assembly Readiness": 91.5,
+        "Joint Design": 90.6,
+        "Tolerance": 90.6,
+        "Functional Adaptation": 90.6,
+        "Usage Stability": 90.6,
+        "Manufacturability": 90.6
       }
     }
   },
