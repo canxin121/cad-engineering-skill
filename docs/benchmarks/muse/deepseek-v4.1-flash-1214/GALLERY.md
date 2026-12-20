@@ -3,7 +3,7 @@
 - **Model**: `deepseek-v4.1-flash-1214` (up to 3 independent attempts, stopping on first pass)
 - **Official MUSE 3-Stage — 1st Attempt (Judge: `deepseek-v4.1-flash-1214`)**: Stage 1 Sandbox `65/106 → 103/106` | Stage 2 OCCT Valid `63/106 → 101/106` | **Official Final Score `59.3%` → `94.3%` (+35.0 pp)**
 - **Official MUSE 3-Stage — Up to 3 Attempts (Judge: `deepseek-v4.1-flash-1214`)**: Stage 1 Sandbox `97/106 → 106/106` | Stage 2 OCCT Valid `97/106 → 106/106` | **Official Final Score `90.6%` → `100.0%` (+9.4 pp)**
-- **Execution Efficiency (Base → Skill)**: Wall Time `657.3s → 357.5s` (**-45.6%**) | Input Tokens `1193.9k → 194.8k` (**-83.7%**) | Output Tokens `32,846 → 19,746` (**-39.9%**) | Shell Cmds `28.67 → 4.35` (**-84.8%**)
+- **Execution Efficiency (Base → Skill)**: Wall Time `657.3s → 357.7s` (**-45.6%**) | Input Tokens `1193.9k → 194.4k` (**-83.7%**) | Output Tokens `32,846 → 19,748` (**-39.9%**) | Shell Cmds `28.67 → 4.35` (**-84.8%**)
 - **Interactive Offline HTML Gallery**: Open `docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html` or top-level `docs/index.html`.
 
 | # | Task ID | Split | Parts | Stage 2 OCCT (Base → Skill) | Official Rubric (`1-Try`) | Official Rubric (`≤3-Try`) | Wall Time (Base → Skill) | Input Tok (Base → Skill) | Actual BBox (mm) |
@@ -12,7 +12,7 @@
 | 2 | [`workbench`](comparisons/compare_workbench.png) | holdout | 39 | `PASS` → **`PASS`** | `0/6` → **`6/6`** | `6/6` → **`6/6`** | `996s → 540s` | `1569k → 139k` | `1200.0 × 600.0 × 864.0` |
 | 3 | [`shoe_rack`](comparisons/compare_shoe_rack.png) | holdout | 38 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `484s → 327s` | `363k → 299k` | `600.0 × 280.0 × 500.0` |
 | 4 | [`plant_shelf`](comparisons/compare_plant_shelf.png) | holdout | 36 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `601s → 203s` | `388k → 109k` | `630.0 × 310.0 × 750.0` |
-| 5 | [`chair_3_double_back`](comparisons/compare_chair_3_double_back.png) | dev | 28 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `269s → 464s` | `730k → 185k` | `425.0 × 420.0 × 750.0` |
+| 5 | [`chair_3_double_back`](comparisons/compare_chair_3_double_back.png) | dev | 28 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `269s → 490s` | `730k → 139k` | `425.0 × 420.0 × 750.0` |
 | 6 | [`chair_4`](comparisons/compare_chair_4.png) | holdout | 28 | `PASS` → **`PASS`** | `0/6` → **`0/6`** | `6/6` → **`6/6`** | `1620s → 1047s` | `2246k → 800k` | `560.0 × 493.9 × 1015.2` |
 | 7 | [`chair_3_tall`](comparisons/compare_chair_3_tall.png) | holdout | 25 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `379s → 372s` | `586k → 210k` | `410.0 × 404.0 × 900.0` |
 | 8 | [`chair_3`](comparisons/compare_chair_3.png) | dev | 24 | `PASS` → **`PASS`** | `6/6` → **`6/6`** | `6/6` → **`6/6`** | `94s → 477s` | `161k → 142k` | `400.0 × 400.0 × 609.0` |
