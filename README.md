@@ -9,7 +9,7 @@ Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineeri
 
 - **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`13.5 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
-- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **94.3%** `1-Try` / **100.0%** `≤3-Try` on `deepseek-v4.1-flash-1214`.
+- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **93.6%** `1-Try` / **98.3%** `≤3-Try` on `deepseek-v4.1-flash-1214`.
 
 ## Quick Start
 
@@ -30,7 +30,7 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 | Model | Stage 1 Sandbox (`≤3-Try`) | Stage 2 OCCT Valid (`≤3-Try`) | Official Final Score (`1-Try`) | Official Final Score (`≤3-Try`) | Wall Time Δ | Input Tok Δ | Output Tok Δ | Shell Cmds Δ | Gallery |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`deepseek-v4.1-flash-1214`** | `97/106` → **`106/106`** | `97/106` → **`106/106`** | `59.3%` → **`94.3%`** | `90.6%` → **`100.0%`** | `-45.6%` | `-83.7%` | `-39.9%` | `-84.8%` | [HTML](docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html) · [MD](docs/benchmarks/muse/deepseek-v4.1-flash-1214/GALLERY.md) |
+| **`deepseek-v4.1-flash-1214`** | `97/106` → **`106/106`** | `97/106` → **`106/106`** | `59.3%` → **`93.6%`** | `90.6%` → **`98.3%`** | `-46.7%` | `-78.8%` | `-22.9%` | `-80.7%` | [HTML](docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html) · [MD](docs/benchmarks/muse/deepseek-v4.1-flash-1214/GALLERY.md) |
 
 ## Visual Highlights
 

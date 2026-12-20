@@ -24,7 +24,7 @@ README = REPO / "README.md"
 
 MODEL_ORDER = ["deepseek-v4.1-flash-1214"]
 MODEL_SOURCE_DIR = {
-    "deepseek-v4.1-flash-1214": "deepseek-v4.1-flash-1214-zero-imprint-full106",
+    "deepseek-v4.1-flash-1214": "deepseek-v4.1-flash-1214-zero-imprint-v2-full106",
 }
 HARD14_SUBSET: str | None = None
 
