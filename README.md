@@ -7,7 +7,7 @@
 
 Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
-- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`17.9 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`18.7 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
 - **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **97.0%** `1-Try` / **98.0%** `≤3-Try` on `deepseek-v4.1-flash-1214`.
 
@@ -27,6 +27,7 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 - **Interactive Visual Hub**: [`docs/index.html`](docs/index.html) (offline side-by-side 106-task viewer)
 - **Full Official 6-Category Rubric & 5-Slice Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
+- **Current Skill Version (`v13`, `18.7 KB`)**: Pure-general `SKILL.md` updated with sharpened open-frame & multi-tier side-frame topology rules (visually verified on `chair_3_double_back` and `over_the_door_hook` below). The 106-task table below reflects the completed pure-general `v5` full-106 run; full-106 `v13` re-benchmark is queued next.
 
 | Model | Stage 1 Sandbox (`≤3-Try`) | Stage 2 OCCT Valid (`≤3-Try`) | Official Final Score (`1-Try`) | Official Final Score (`≤3-Try`) | Wall Time Δ | Input Tok Δ | Output Tok Δ | Shell Cmds Δ | Gallery |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -40,13 +41,13 @@ Representative 3-column renders (**Official MUSE Reference | Baseline | With-Ski
 
 ![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_bookshelf.png)
 
-**Double-Back Dining Chair** (`chair_3_double_back`, 28 parts)
+**Double-Back Dining Chair** (`chair_3_double_back`, 28 parts — `v13` verified preview; full-106 `v5` render preserved in `docs/benchmarks/muse/`)
 
-![Double-Back Dining Chair](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_chair_3_double_back.png)
+![Double-Back Dining Chair](docs/assets/v13_preview/compare_chair_3_double_back.png)
 
-**Over-the-Door Hook Rack** (`over_the_door_hook`, 21 parts)
+**Over-the-Door Hook Rack** (`over_the_door_hook`, 21 parts — `v13` verified preview; full-106 `v5` render preserved in `docs/benchmarks/muse/`)
 
-![Over-the-Door Hook Rack](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_over_the_door_hook.png)
+![Over-the-Door Hook Rack](docs/assets/v13_preview/compare_over_the_door_hook.png)
 
 **Twisted Wave Organic Vase** (`vase_wave_twist`, 1 part)
 

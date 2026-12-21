@@ -677,7 +677,7 @@ def build_hard14_section_md(subset: dict) -> str:
 
     return (
         f"## Pure-General Skill & Verifier — Hard-{n} Stress-Test Subset (`deepseek-v4.1-flash-1214`)\n\n"
-        f"Evaluated with the **100% pure-general `SKILL.md` (`17.9 KB`)** and **pure-general `cq_probe.py`** "
+        f"Evaluated with the **100% pure-general `SKILL.md` (`18.7 KB`)** and **pure-general `cq_probe.py`** "
         f"(`22` universal OCCT/physics checks, `0` domain-specific heuristic codes) inside isolated `/tmp` sandboxes "
         f"(`0/{n}` snooping calls) across all 13 DeepSeek baseline-failed MUSE tasks + 44-part `bookshelf` + 4 representative tasks "
         f"covering removed heuristic families (`chair_2_rocker`, `chair_3_double_back`, `laptop_stand_2`, `shoe_rack`), scored by the "
@@ -867,7 +867,7 @@ def update_readme(
 
 Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
-- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`17.9 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`18.7 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
 - **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching {", ".join(hl_parts)}.
 
