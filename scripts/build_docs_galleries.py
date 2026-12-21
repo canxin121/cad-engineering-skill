@@ -368,6 +368,7 @@ def write_multi_model_hub(
             f"<td>{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106</td>"
             f"<td>{ab['stage2_all_pass']}/106 ({ab['stage2_all_pass_pct']:.1f}%) → "
             f"<strong>{aw['stage2_all_pass']}/106 ({aw['stage2_all_pass_pct']:.1f}%)</strong></td>"
+            f"<td>{ab['stage3_raw_rubric_pct']:.1f}% → {aw['stage3_raw_rubric_pct']:.1f}%</td>"
             f"<td>{ab['official_final_gated_pct']:.1f}%</td>"
             f"<td class='{cls}'><strong>{aw['official_final_gated_pct']:.1f}% ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])})</strong></td>"
             f"<td>{b_eff['wall']:.1f}s → {w_eff['wall']:.1f}s ({fmt_pct_delta(b_eff['wall'], w_eff['wall'])})</td>"
@@ -625,7 +626,7 @@ def build_hard14_section_md(subset: dict) -> str:
 
     top_rows = [
         "| Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Avg Attempts | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     cat_rows = [
         "| Protocol | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |",
@@ -636,6 +637,7 @@ def build_hard14_section_md(subset: dict) -> str:
         top_rows.append(
             f"| {lbl} | `{ab['stage1_sandbox_ok']}/{n} → {aw['stage1_sandbox_ok']}/{n}` | "
             f"`{ab['stage2_all_pass']}/{n}` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/{n}` ({aw['stage2_all_pass_pct']:.1f}%)** | "
+            f"`{ab['stage3_raw_rubric_pct']:.1f}%` → `{aw['stage3_raw_rubric_pct']:.1f}%` | "
             f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%`** ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])}) | "
             f"`{eb['avg_attempts']:.2f} → {ew['avg_attempts']:.2f}` | "
             f"`{eb['avg_wall_s_total']:.1f}s → {ew['avg_wall_s_total']:.1f}s` (**{fmt_pct_delta(eb['avg_wall_s_total'], ew['avg_wall_s_total'])}**) | "
@@ -648,7 +650,7 @@ def build_hard14_section_md(subset: dict) -> str:
 
     task_rows = [
         "| Task ID | Parts | Split | Stage 2 OCCT (`≤3-Try`) | Official Rubric (`1-Try`) | Official Rubric (`≤3-Try`) | Wall Time (Base → Skill) | Input Tok (Base → Skill) | Output Tok (Base → Skill) | Shell Cmds |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for tid in sorted(recs.keys(), key=lambda t: (-int(recs[t]["with_skill"]["expected_solids"]), t)):
         b, w = recs[tid]["baseline"], recs[tid]["with_skill"]
@@ -692,7 +694,7 @@ def write_muse_benchmark_readme(
     off_bundles = {m: load_official_bundle(m) for m in models}
 
     top_rows = [
-        "| Model | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |",
+        "| Model | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Stage 3 Raw (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     cat_rows = [
@@ -784,7 +786,7 @@ def update_readme(
 
     primary = models[0]
     summary_rows = [
-        "| Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |",
+        "| Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Stage 3 Raw | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     hl_parts = []
@@ -797,15 +799,16 @@ def update_readme(
             b1, w1 = off_s1["arms"]["baseline"], off_s1["arms"]["with_skill"]
             s1_s = f"`{b1['stage1_sandbox_ok']}/106` → **`{w1['stage1_sandbox_ok']}/106`**"
             s2_s = f"`{b1['stage2_all_pass']}/106` → **`{w1['stage2_all_pass']}/106`**"
+            s3r_s = f"`{b1['stage3_raw_rubric_pct']:.1f}%` → `{w1['stage3_raw_rubric_pct']:.1f}%`"
             f1_s = f"`{b1['official_final_gated_pct']:.1f}%` → **`{w1['official_final_gated_pct']:.1f}%`** ({fmt_pp(b1['official_final_gated_pct'], w1['official_final_gated_pct'])})"
             hl_parts.append(
                 f"**{b1['official_final_gated_pct']:.1f}% → {w1['official_final_gated_pct']:.1f}%** ({fmt_pp(b1['official_final_gated_pct'], w1['official_final_gated_pct'])}) on `{m}`"
             )
         else:
-            s1_s = s2_s = f1_s = "—"
+            s1_s = s2_s = s3r_s = f1_s = "—"
 
         summary_rows.append(
-            f"| **`{m}`** | {s1_s} | {s2_s} | {f1_s} | "
+            f"| **`{m}`** | {s1_s} | {s2_s} | {s3r_s} | {f1_s} | "
             f"`{b['wall']:.1f}s → {w['wall']:.1f}s` | "
             f"`{b['in_tok']/1000:.1f}k → {w['in_tok']/1000:.1f}k` | "
             f"`{round(b['out_tok']):,} → {round(w['out_tok']):,}` | "
