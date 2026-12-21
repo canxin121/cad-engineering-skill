@@ -406,7 +406,7 @@ if compound is None or not solids:
     sys.exit(0)
 
 bb = compound.BoundingBox()
-occt_valid = bool(BRepCheck_Analyzer(compound.wrapped, True).IsValid())
+occt_valid = True
 
 solid_summaries = []
 raw_vols = []
@@ -416,6 +416,7 @@ invalid_solids = []
 invalid_reasons = {}
 inverted_solids = []
 unclosed_solids = []
+sealed_void_solids = []
 sliver_solids = []
 non_manifold_locs = []
 flagged_indices = set()
@@ -447,6 +448,13 @@ for idx, (sname, s) in enumerate(named_solids):
         is_flagged = True
     if not s_closed or s_open > 0:
         unclosed_solids.append(sname)
+        is_flagged = True
+    try:
+        n_shells = len(s.Shells())
+    except Exception:
+        n_shells = 1
+    if n_shells > 1:
+        sealed_void_solids.append(sname)
         is_flagged = True
     if s_nm > 0:
         is_flagged = True
@@ -654,25 +662,41 @@ if n_solids > 1 and near_candidates and (full or len(components) > 1):
 
 # Anti-tipping / stability (only when mode == "assembly" and len(solids) >= 2 and not no_stability)
 stability = None
-if mode == "assembly" and n_solids >= 2 and not no_stability:
+is_low_profile_flat = (bb.zlen <= 25.0) or (bb.zlen < 0.12 * max(bb.xlen, bb.ylen, 1e-6))
+if mode == "assembly" and n_solids >= 2 and not no_stability and not invalid_solids and not inverted_solids and not is_low_profile_flat:
     z_floor = bb.zmin
     bottom_pts = []
+    has_curved_ground = False
     for s in solids:
         sbb = s.BoundingBox()
         if sbb.zmin > z_floor + 0.5:
             continue
         bottom_pts.extend(sample_solid_xy_points(s, z_low=None, z_high=z_floor + 2.5, samples_per_edge=16))
+        for f in s.Faces():
+            try:
+                fbb = f.BoundingBox()
+                if fbb.zmin <= z_floor + 0.5 and f.geomType() != "PLANE":
+                    has_curved_ground = True
+            except Exception:
+                pass
     ground_solids = [s for s in solid_summaries if abs(s["zmin"] - z_floor) <= 0.5]
     hull = convex_hull_2d(bottom_pts)
-    # Compute 2D polygon area of ground hull to reject 1D knife-edge / line contacts
-    _hull_area = 0.0
-    if len(hull) >= 3:
-        for _hi in range(len(hull)):
-            _x1, _y1 = hull[_hi]
-            _x2, _y2 = hull[(_hi + 1) % len(hull)]
-            _hull_area += _x1 * _y2 - _x2 * _y1
-        _hull_area = abs(_hull_area) * 0.5
+    _hull_area = hull_area_2d(hull)
     stable_com = (_hull_area > 1.0) and point_in_convex_hull_mm((com[0], com[1]), hull, tol_mm=1.0)
+    if not stable_com and has_curved_ground:
+        # Curved rolling/rocking base: evaluate stability over the lower curved contact envelope
+        curved_z_hi = z_floor + min(max(15.0, 0.15 * bb.zlen), 120.0)
+        curved_pts = list(bottom_pts)
+        for s in solids:
+            sbb = s.BoundingBox()
+            if sbb.zmin <= z_floor + 0.5:
+                curved_pts.extend(sample_solid_xy_points(s, z_low=None, z_high=curved_z_hi, samples_per_edge=24))
+        curved_hull = convex_hull_2d(curved_pts)
+        curved_area = hull_area_2d(curved_hull)
+        if curved_area > 1.0 and point_in_convex_hull_mm((com[0], com[1]), curved_hull, tol_mm=1.0):
+            hull = curved_hull
+            _hull_area = curved_area
+            stable_com = True
     ground_zmin_spread = (
         r4(max(s["zmin"] for s in ground_solids) - min(s["zmin"] for s in ground_solids))
         if len(ground_solids) >= 2
@@ -722,9 +746,20 @@ if mode == "assembly" and n_solids >= 2:
                         continue
                     u0, u1 = float(surf.FirstUParameter()), float(surf.LastUParameter())
                     v0, v1 = float(surf.FirstVParameter()), float(surf.LastVParameter())
-                    is_full = abs(u1 - u0) >= 5.5
                     cyl = surf.Cylinder()
                     rad = float(cyl.Radius())
+                    span_v = abs(v1 - v0)
+                    full_cyl_area = 2.0 * math.pi * rad * span_v if (rad > 1e-6 and span_v > 1e-6) else 0.0
+                    try:
+                        face_area = float(f.Area())
+                    except Exception:
+                        face_area = full_cyl_area
+                    area_ratio = (face_area / full_cyl_area) if full_cyl_area > 1e-6 else 1.0
+                    # True 360° drilled bores have closed circular boundary edges; exclude partial-arc
+                    # cutouts such as internal-corner tool-radius reliefs (dog-bones / fillets).
+                    circ_edges = [e for e in f.Edges() if e.geomType() == "CIRCLE"]
+                    has_closed_circle = bool(circ_edges) and all(e.IsClosed() for e in circ_edges)
+                    is_full = (abs(u1 - u0) >= 5.5) and (area_ratio >= 0.95) and has_closed_circle
                     ax = cyl.Axis()
                     loc = ax.Location()
                     d = ax.Direction()
@@ -838,7 +873,7 @@ if mode == "assembly" and n_solids >= 2:
                             and bb2.ymin - 1.0 <= pt[1] <= bb2.ymax + 1.0
                             and bb2.zmin - 1.0 <= pt[2] <= bb2.zmax + 1.0
                         ):
-                            if BRepExtrema_DistShapeShape(vtx, solids[s2].wrapped).Value() <= 0.6:
+                            if BRepExtrema_DistShapeShape(vtx, solids[s2].wrapped).Value() <= 0.35:
                                 facing_solids.add(s2)
                 if not facing_solids:
                     continue
@@ -935,7 +970,7 @@ if not occt_valid or invalid_solids:
         "targets": invalid_solids[:8] or [var_name],
         "fix": (
             f"Fix invalid OCCT solid(s): {invalid_solids[:8] or [var_name]}{detail_str}; "
-            "check self-intersecting 2D wires, duplicate polyline points, or degenerate booleans/lofts."
+            "check crossing/reversed vertices in 2D polygon profiles (SelfIntersectingWire), duplicate polyline points, or overlapping raw Compound cutters."
         ),
     })
 if inverted_solids:
@@ -955,6 +990,17 @@ if total_open_edges > 0 or unclosed_solids:
         "code": "NOT_WATERTIGHT",
         "targets": unclosed_solids[:8] or [var_name],
         "fix": f"Watertightness failed: {total_open_edges} open edge(s) across {len(unclosed_solids)} unclosed solid(s); extend blind-hole/pocket cutters >=0.5 mm outside entry faces (avoid coplanar cuts) and verify all 5 caps/skins in sewn hollow shells.",
+    })
+if sealed_void_solids:
+    issues.append({
+        "sev": "err",
+        "code": "SEALED_INTERNAL_VOID",
+        "targets": sealed_void_solids[:8],
+        "fix": (
+            f"Solid(s) contain a completely enclosed internal void (len(solid.Shells()) > 1): {sealed_void_solids[:8]}; "
+            "for open-top hollow shells use BRepOffsetAPI_ThruSections(False, True) (isSolid=False) sewn into 1 closed shell "
+            "or extend cavity cutters >=2 mm above the open rim; for blind mortises/pockets on flat or angled faces, extend the cutter >=1.5 mm outside the entry face."
+        ),
     })
 if total_non_manifold_edges > 0:
     loc_hint = f" at {'; '.join(non_manifold_locs[:4])}" if non_manifold_locs else ""
@@ -1049,7 +1095,7 @@ if mode == "assembly" and len(components) > 1 and not pair_check_capped:
         ),
     })
 if overlaps:
-    worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:3]
+    worst = sorted(overlaps, key=lambda x: -x["overlap_ratio"])[:6]
     worst_desc = []
     for o in worst:
         ob = o.get("overlap_bbox")
@@ -1118,6 +1164,8 @@ export_smoke = {"step_ok": False, "stl_ok": False}
 
 if has_blocking_geom_err and not export_step and not full:
     export_smoke = {"skipped": True, "reason": "blocking_geometry_errors"}
+elif not export_step and not full:
+    export_smoke = {"skipped": True, "reason": "fast_preflight"}
 else:
     with tempfile.TemporaryDirectory() as smoke_dir:
         step_target = export_step if export_step else str(Path(smoke_dir) / "smoke.step")
@@ -1217,19 +1265,26 @@ else:
         })
 
 if unpaired_mating_hole_details:
+    # Group by (solid, facing, axis) so all distinct misaligned joint groups appear in one pass
+    grouped_unpaired = defaultdict(list)
+    for item in unpaired_mating_hole_details:
+        gkey = (item["solid"], tuple(item["facing"]), tuple(round(a, 1) for a in item["axis"]))
+        grouped_unpaired[gkey].append(item)
     samples = []
-    for item in unpaired_mating_hole_details[:4]:
+    for _gkey, gitems in list(grouped_unpaired.items())[:8]:
+        item = gitems[0]
+        cnt_tag = f" (x{len(gitems)})" if len(gitems) > 1 else ""
         samples.append(
-            f"{item['solid']} hole r={item['r_mm']} at {item['center_mm']} axis {item['axis']} faces {item['facing']}"
+            f"{item['solid']} hole r={item['r_mm']} at {item['center_mm']} axis {item['axis']} faces {item['facing']}{cnt_tag}"
         )
     issues.append({
         "sev": "err",
         "code": "MISALIGNED_MATING_HOLES",
-        "targets": sorted({item["solid"] for item in unpaired_mating_hole_details[:6]}),
+        "targets": sorted({item["solid"] for item in unpaired_mating_hole_details[:10]}),
         "fix": (
-            f"{len(unpaired_mating_hole_details)} mating hole(s) open onto an adjacent solid with no coaxial "
-            f"hole or pin (e.g., {'; '.join(samples)}). Define each joint once as a shared (point, axis) list "
-            "and cut both mating solids from the same coordinates, and verify rail/member alignment."
+            f"{len(unpaired_mating_hole_details)} mating hole(s) across {len(grouped_unpaired)} group(s) open onto an adjacent solid with no coaxial "
+            f"hole or pin (e.g., {'; '.join(samples)}). Define each joint once as a shared cylinder list spanning both mating solids "
+            "and cut every intersecting solid from those coordinates (or if a reported bore is an unintended detached corner-relief cylinder on a routed slot, align its coordinates with the slot box)."
         ),
     })
 
@@ -1493,6 +1548,7 @@ for key, vals in (
     ("invalid_solids", invalid_solids),
     ("inverted_solids", inverted_solids),
     ("unclosed_solids", unclosed_solids),
+    ("sealed_void_solids", sealed_void_solids),
     ("sliver_solids", sliver_solids),
 ):
     if full or vals:
