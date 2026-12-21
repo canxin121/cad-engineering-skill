@@ -9,7 +9,7 @@ Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineeri
 
 - **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`18.7 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
-- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **93.2%** `1-Try` / **95.0%** `≤3-Try` on `gpt-6-luna`.
+- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **80.8% → 93.2%** (+12.4 pp) on `gpt-6-luna`.
 
 ## Quick Start
 
@@ -28,9 +28,9 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 - **Interactive Visual Hub**: [`docs/index.html`](docs/index.html) (offline side-by-side 106-task viewer)
 - **Full Official 6-Category Rubric & 5-Slice Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
 
-| Model | Stage 1 Sandbox (`≤3-Try`) | Stage 2 OCCT Valid (`≤3-Try`) | Official Final Score (`1-Try`) | Official Final Score (`≤3-Try`) | Wall Time Δ | Input Tok Δ | Output Tok Δ | Shell Cmds Δ | Gallery |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`gpt-6-luna`** | `106/106` → **`106/106`** | `101/106` → **`106/106`** | `80.8%` → **`93.2%`** | `92.5%` → **`95.0%`** | `-1.8%` | `+45.0%` | `-27.3%` | `-0.5%` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
+| Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`gpt-6-luna`** | `105/106` → **`105/106`** | `89/106` → **`105/106`** | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` | `172.9k → 358.8k` | `4,970 → 5,307` | `4.0 → 5.6` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
 
 ## Visual Highlights
 
@@ -56,7 +56,7 @@ Representative 3-column renders (**Official MUSE Reference | Baseline | With-Ski
 
 ```bash
 # Run 106-task MUSE generation (supports --runner codex or --runner claude)
-python experiments/run_muse_model.py --runner codex --model gpt-6-luna --api-model gpt-6-luna --workers 10
+python experiments/run_muse_model.py --runner codex --model gpt-6-luna --api-model gpt-6-luna --max-attempts 1 --workers 10
 
 # Run official 3-stage MUSE evaluation & 6-category VLM rubric judge
 python experiments/run_muse_official_eval.py --models gpt-6-luna --judge-runner codex --judge-model gpt-6-luna --judge-api-model gpt-6-luna --workers 10

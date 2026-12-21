@@ -6,29 +6,27 @@ Evaluated across **all 106 official [MUSE](https://dong7313.github.io/muse-bench
 
 ## Official MUSE 3-Stage Funnel & Efficiency Summary (106 Tasks)
 
-| Model | Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`gpt-6-luna`** | 1st Attempt | `105/106 → 105/106` | `89/106` (84.0%) → **`105/106` (99.1%)** | `80.8%` → **`93.2%`** (+12.4 pp) | `297.4s → 292.0s` (**-1.8%**) | `261.0k → 378.4k` (**+45.0%**) | `7,604 → 5,529` (**-27.3%**) | `5.8 → 5.8` (**-0.5%**) | `gpt-6-luna` | [HTML](gpt-6-luna/index.html) · [MD](gpt-6-luna/GALLERY.md) |
-| **`gpt-6-luna`** | Up to 3 Attempts | `106/106 → 106/106` | `101/106` (95.3%) → **`106/106` (100.0%)** | `92.5%` → **`95.0%`** (+2.5 pp) | `297.4s → 292.0s` (**-1.8%**) | `261.0k → 378.4k` (**+45.0%**) | `7,604 → 5,529` (**-27.3%**) | `5.8 → 5.8` (**-0.5%**) | `gpt-6-luna` | [HTML](gpt-6-luna/index.html) · [MD](gpt-6-luna/GALLERY.md) |
+| Model | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`gpt-6-luna`** | `105/106 → 105/106` | `89/106` (84.0%) → **`105/106` (99.1%)** | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` (**+41.7%**) | `172.9k → 358.8k` (**+107.5%**) | `4,970 → 5,307` (**+6.8%**) | `4.0 → 5.6` (**+39.7%**) | `gpt-6-luna` | [HTML](gpt-6-luna/index.html) · [MD](gpt-6-luna/GALLERY.md) |
 
 ## Official 6-Category VLM Rubric Breakdown (106 Tasks)
 
-| Model (Protocol) | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |
+| Model | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`gpt-6-luna`** (1st Attempt) | `81.1%` → **`95.3%`** | `79.2%` → **`91.5%`** | `79.2%` → **`92.5%`** | `81.1%` → **`91.5%`** | `83.0%` → **`96.2%`** | `81.1%` → **`92.5%`** |
-| **`gpt-6-luna`** (Up to 3 Attempts) | `93.4%` → **`97.2%`** | `89.6%` → **`93.4%`** | `90.6%` → **`94.3%`** | `93.4%` → **`92.5%`** | `94.3%` → **`98.1%`** | `93.4%` → **`94.3%`** |
+| **`gpt-6-luna`** | `81.1%` → **`95.3%`** | `79.2%` → **`91.5%`** | `79.2%` → **`92.5%`** | `81.1%` → **`91.5%`** | `83.0%` → **`96.2%`** | `81.1%` → **`92.5%`** |
 
 ## Per-Model 5-Slice Official MUSE & Efficiency Breakdown
 
 ### `gpt-6-luna` — 5-Slice Official MUSE & Efficiency Breakdown
 
-| Slice | Stage 2 OCCT (`≤3-Try`, Base → Skill) | Official Final Score (`1-Try`, Base → Skill) | Official Final Score (`≤3-Try`, Base → Skill) | Avg Attempts | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **All Tasks (106)** | `101/106` → **`106/106`** | `80.8%` → **`93.2%`** (+12.4 pp) | `92.5%` → **`95.0%`** (+2.5 pp) | `1.44 → 1.03` | `297.4s → 292.0s` (**-1.8%**) | `261.0k → 378.4k` (**+45.0%**) | `7,604 → 5,529` (**-27.3%**) | `5.83 → 5.80` (**-0.5%**) |
-| **Assemblies (69)** | `64/69` → **`69/69`** | `73.2%` → **`92.3%`** (+19.1 pp) | `89.6%` → **`94.9%`** (+5.3 pp) | `1.61 → 1.04` | `352.3s → 337.2s` (**-4.3%**) | `305.0k → 427.8k` (**+40.3%**) | `9,282 → 6,342` (**-31.7%**) | `6.42 → 6.17` (**-3.9%**) |
-| **Single Parts (37)** | `37/37` → **`37/37`** | `95.0%` → **`95.0%`** (-0.0 pp) | `97.7%` → **`95.0%`** (-2.7 pp) | `1.14 → 1.00` | `195.2s → 207.7s` (**+6.4%**) | `178.8k → 286.3k` (**+60.1%**) | `4,475 → 4,014` (**-10.3%**) | `4.73 → 5.11` (**+8.0%**) |
-| **Hard Assemblies ≥10p (21)** | `16/21` → **`21/21`** | `52.4%` → **`96.8%`** (+44.4 pp) | `74.6%` → **`96.8%`** (+22.2 pp) | `2.19 → 1.05` | `554.4s → 481.8s` (**-13.1%**) | `491.7k → 625.9k` (**+27.3%**) | `14,489 → 8,586` (**-40.7%**) | `9.57 → 8.29` (**-13.4%**) |
-| **Holdout Split (96)** | `93/96` → **`96/96`** | `81.2%` → **`94.4%`** (+13.2 pp) | `94.3%` → **`95.5%`** (+1.2 pp) | `1.38 → 1.02` | `277.2s → 278.0s` (**+0.3%**) | `242.3k → 362.9k` (**+49.8%**) | `6,970 → 5,318` (**-23.7%**) | `5.41 → 5.51` (**+1.8%**) |
+| Slice | Stage 2 OCCT (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **All Tasks (106)** | `89/106` → **`105/106`** | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` (**+41.7%**) | `172.9k → 358.8k` (**+107.5%**) | `4,970 → 5,307` (**+6.8%**) | `3.99 → 5.58` (**+39.7%**) |
+| **Assemblies (69)** | `53/69` → **`68/69`** | `73.2%` → **`92.3%`** (+19.1 pp) | `216.0s → 318.9s` (**+47.6%**) | `184.0k → 397.8k` (**+116.2%**) | `5,569 → 6,001` (**+7.7%**) | `3.97 → 5.83` (**+46.7%**) |
+| **Single Parts (37)** | `36/37` → **`37/37`** | `95.0%` → **`95.0%`** (-0.0 pp) | `163.4s → 207.7s` (**+27.1%**) | `152.3k → 286.3k` (**+88.0%**) | `3,853 → 4,014` (**+4.2%**) | `4.03 → 5.11` (**+26.8%**) |
+| **Hard Assemblies ≥10p (21)** | `11/21` → **`21/21`** | `52.4%` → **`96.8%`** (+44.4 pp) | `253.6s → 447.5s` (**+76.5%**) | `215.8k → 564.7k` (**+161.7%**) | `6,581 → 8,028` (**+22.0%**) | `4.33 → 7.67` (**+76.9%**) |
+| **Holdout Split (96)** | `81/96` → **`95/96`** | `81.2%` → **`94.4%`** (+13.2 pp) | `193.5s → 267.5s` (**+38.3%**) | `168.5k → 345.6k` (**+105.1%**) | `4,778 → 5,153` (**+7.8%**) | `3.88 → 5.32` (**+37.4%**) |
 
 - **Visual Galleries (`gpt-6-luna`)**: [Interactive HTML Gallery](gpt-6-luna/index.html) · [Full 106-Task Markdown Index](gpt-6-luna/GALLERY.md)
 
@@ -36,11 +34,11 @@ Evaluated across **all 106 official [MUSE](https://dong7313.github.io/muse-bench
 
 Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Skill**. Browse all 106 tasks per model in [`docs/index.html`](../../index.html).
 
-### 1. Double-Back Dining Chair (`chair_3_double_back`, 28 parts, Official Rubric `0/6 → 6/6`)
+### 1. Double-Back Dining Chair (`chair_3_double_back`, 28 parts, Official Rubric `6/6 → 6/6`)
 
 ![Double-Back Dining Chair](gpt-6-luna/comparisons/compare_chair_3_double_back.png)
 
-### 2. Multi-Tier Plant Shelf (`plant_shelf`, 36 parts, Official Rubric `6/6 → 6/6`)
+### 2. Multi-Tier Plant Shelf (`plant_shelf`, 36 parts, Official Rubric `0/6 → 6/6`)
 
 ![Multi-Tier Plant Shelf](gpt-6-luna/comparisons/compare_plant_shelf.png)
 
@@ -60,7 +58,7 @@ Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Ski
 
 ![Tall Multi-Tier Bookshelf](gpt-6-luna/comparisons/compare_bookshelf.png)
 
-### 7. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts, Official Rubric `5/6 → 6/6`)
+### 7. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts, Official Rubric `6/6 → 6/6`)
 
 ![Three-Tier Slatted Shoe Rack](gpt-6-luna/comparisons/compare_shoe_rack.png)
 
@@ -72,7 +70,7 @@ Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Ski
 
 ![Ladder-Back Dining Chair](gpt-6-luna/comparisons/compare_chair_ladder.png)
 
-### 10. Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts, Official Rubric `5/6 → 6/6`)
+### 10. Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts, Official Rubric `6/6 → 1/6`)
 
 ![Curved Z-Cantilever Rocking Chair](gpt-6-luna/comparisons/compare_chair_2_rocker.png)
 
