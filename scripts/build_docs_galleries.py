@@ -504,9 +504,10 @@ def write_multi_model_hub(
   <table class="lb">
     <thead>
       <tr>
-        <th>Model · Protocol</th>
+        <th>Model</th>
         <th>Stage 1 Sandbox</th>
         <th>Stage 2 OCCT Valid</th>
+        <th>Stage 3 Raw</th>
         <th>Baseline Final Score</th>
         <th>With-Skill Final Score</th>
         <th>Avg Wall Time</th>
@@ -695,7 +696,7 @@ def write_muse_benchmark_readme(
 
     top_rows = [
         "| Model | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Stage 3 Raw (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     cat_rows = [
         "| Model | Assembly Readiness | Joint Design | Tolerance | Functional Adaptation | Usage Stability | Manufacturability |",
@@ -713,6 +714,7 @@ def write_muse_benchmark_readme(
         top_rows.append(
             f"| **`{m}`** | `{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106` | "
             f"`{ab['stage2_all_pass']}/106` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/106` ({aw['stage2_all_pass_pct']:.1f}%)** | "
+            f"`{ab['stage3_raw_rubric_pct']:.1f}%` → `{aw['stage3_raw_rubric_pct']:.1f}%` | "
             f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%`** ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])}) | "
             f"`{eb['wall']:.1f}s → {ew['wall']:.1f}s` (**{fmt_pct_delta(eb['wall'], ew['wall'])}**) | "
             f"`{eb['in_tok']/1000:.1f}k → {ew['in_tok']/1000:.1f}k` (**{fmt_pct_delta(eb['in_tok'], ew['in_tok'])}**) | "
@@ -787,7 +789,7 @@ def update_readme(
     primary = models[0]
     summary_rows = [
         "| Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Stage 3 Raw | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     hl_parts = []
     for m in models:

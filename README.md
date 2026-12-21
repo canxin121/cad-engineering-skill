@@ -29,7 +29,7 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 - **Full Official 6-Category Rubric & 5-Slice Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
 
 | Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Stage 3 Raw | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`gpt-6-luna`** | `105/106` → **`105/106`** | `89/106` → **`105/106`** | `94.3%` → `93.2%` | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` | `172.9k → 358.8k` | `4,970 → 5,307` | `4.0 → 5.6` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
 
 ## Visual Highlights

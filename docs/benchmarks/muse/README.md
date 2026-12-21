@@ -7,8 +7,8 @@ Evaluated across **all 106 official [MUSE](https://dong7313.github.io/muse-bench
 ## Official MUSE 3-Stage Funnel & Efficiency Summary (106 Tasks)
 
 | Model | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Stage 3 Raw (Base → Skill) | Official Final Score (Base → Skill) | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) | VLM Judge | Gallery |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`gpt-6-luna`** | `105/106 → 105/106` | `89/106` (84.0%) → **`105/106` (99.1%)** | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` (**+41.7%**) | `172.9k → 358.8k` (**+107.5%**) | `4,970 → 5,307` (**+6.8%**) | `4.0 → 5.6` (**+39.7%**) | `gpt-6-luna` | [HTML](gpt-6-luna/index.html) · [MD](gpt-6-luna/GALLERY.md) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`gpt-6-luna`** | `105/106 → 105/106` | `89/106` (84.0%) → **`105/106` (99.1%)** | `94.3%` → `93.2%` | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` (**+41.7%**) | `172.9k → 358.8k` (**+107.5%**) | `4,970 → 5,307` (**+6.8%**) | `4.0 → 5.6` (**+39.7%**) | `gpt-6-luna` | [HTML](gpt-6-luna/index.html) · [MD](gpt-6-luna/GALLERY.md) |
 
 ## Official 6-Category VLM Rubric Breakdown (106 Tasks)
 
