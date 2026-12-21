@@ -9,7 +9,7 @@ Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineeri
 
 - **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`18.7 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
-- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **97.0%** `1-Try` / **98.0%** `≤3-Try` on `deepseek-v4.1-flash-1214`.
+- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **93.2%** `1-Try` / **95.0%** `≤3-Try` on `gpt-6-luna`.
 
 ## Quick Start
 
@@ -27,11 +27,10 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 - **Interactive Visual Hub**: [`docs/index.html`](docs/index.html) (offline side-by-side 106-task viewer)
 - **Full Official 6-Category Rubric & 5-Slice Breakdowns**: [`docs/benchmarks/muse/README.md`](docs/benchmarks/muse/README.md)
-- **Current Skill Version (`v13`, `18.7 KB`)**: Pure-general `SKILL.md` updated with sharpened open-frame & multi-tier side-frame topology rules (visually verified on `chair_3_double_back` and `over_the_door_hook` below). The 106-task table below reflects the completed pure-general `v5` full-106 run; full-106 `v13` re-benchmark is queued next.
 
 | Model | Stage 1 Sandbox (`≤3-Try`) | Stage 2 OCCT Valid (`≤3-Try`) | Official Final Score (`1-Try`) | Official Final Score (`≤3-Try`) | Wall Time Δ | Input Tok Δ | Output Tok Δ | Shell Cmds Δ | Gallery |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`deepseek-v4.1-flash-1214`** | `97/106` → **`106/106`** | `97/106` → **`106/106`** | `59.3%` → **`97.0%`** | `90.6%` → **`98.0%`** | `-45.6%` | `-78.7%` | `-33.5%` | `-82.7%` | [HTML](docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html) · [MD](docs/benchmarks/muse/deepseek-v4.1-flash-1214/GALLERY.md) |
+| **`gpt-6-luna`** | `106/106` → **`106/106`** | `101/106` → **`106/106`** | `80.8%` → **`93.2%`** | `92.5%` → **`95.0%`** | `-1.8%` | `+45.0%` | `-27.3%` | `-0.5%` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
 
 ## Visual Highlights
 
@@ -39,28 +38,28 @@ Representative 3-column renders (**Official MUSE Reference | Baseline | With-Ski
 
 **Tall Multi-Tier Bookshelf** (`bookshelf`, 44 parts)
 
-![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_bookshelf.png)
+![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_bookshelf.png)
 
-**Double-Back Dining Chair** (`chair_3_double_back`, 28 parts — `v13` verified preview; full-106 `v5` render preserved in `docs/benchmarks/muse/`)
+**Double-Back Dining Chair** (`chair_3_double_back`, 28 parts)
 
-![Double-Back Dining Chair](docs/assets/v13_preview/compare_chair_3_double_back.png)
+![Double-Back Dining Chair](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_chair_3_double_back.png)
 
-**Over-the-Door Hook Rack** (`over_the_door_hook`, 21 parts — `v13` verified preview; full-106 `v5` render preserved in `docs/benchmarks/muse/`)
+**Over-the-Door Hook Rack** (`over_the_door_hook`, 21 parts)
 
-![Over-the-Door Hook Rack](docs/assets/v13_preview/compare_over_the_door_hook.png)
+![Over-the-Door Hook Rack](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_over_the_door_hook.png)
 
 **Twisted Wave Organic Vase** (`vase_wave_twist`, 1 part)
 
-![Twisted Wave Organic Vase](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_vase_wave_twist.png)
+![Twisted Wave Organic Vase](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_vase_wave_twist.png)
 
 ## Reproducing Benchmarks
 
 ```bash
 # Run 106-task MUSE generation (supports --runner codex or --runner claude)
-python experiments/run_muse_model.py --runner claude --model deepseek-v4.1-flash-1214 --api-model deepseek/deepseek-v4.1-flash --workers 10
+python experiments/run_muse_model.py --runner codex --model gpt-6-luna --api-model gpt-6-luna --workers 10
 
 # Run official 3-stage MUSE evaluation & 6-category VLM rubric judge
-python experiments/run_muse_official_eval.py --models deepseek-v4.1-flash-1214 --judge-runner claude --judge-model deepseek-v4.1-flash-1214 --judge-api-model deepseek/deepseek-v4.1-flash --workers 10
+python experiments/run_muse_official_eval.py --models gpt-6-luna --judge-runner codex --judge-model gpt-6-luna --judge-api-model gpt-6-luna --workers 10
 
 # Rebuild docs/ galleries & READMEs, then run lint & unit tests
 python scripts/build_docs_galleries.py

@@ -22,9 +22,9 @@ DOCS = REPO / "docs"
 DOCS_MUSE = DOCS / "benchmarks" / "muse"
 README = REPO / "README.md"
 
-MODEL_ORDER = ["deepseek-v4.1-flash-1214"]
+MODEL_ORDER = ["gpt-6-luna"]
 MODEL_SOURCE_DIR = {
-    "deepseek-v4.1-flash-1214": "deepseek-v4.1-flash-1214-v5-puregen-full106",
+    "gpt-6-luna": "gpt-6-luna-v13-full106",
 }
 HARD14_SUBSET: str | None = None
 
@@ -266,7 +266,7 @@ def verify_and_sync_model_docs(
     if off_s1 and off_p3:
         b1, w1 = off_s1["arms"]["baseline"], off_s1["arms"]["with_skill"]
         b3, w3 = off_p3["arms"]["baseline"], off_p3["arms"]["with_skill"]
-        j_mdl = off_p3.get("judge_model") or "deepseek-v4.1-flash-1214"
+        j_mdl = off_p3.get("judge_model") or "gpt-6-luna"
         md_lines.extend([
             (
                 f"- **Official MUSE 3-Stage — 1st Attempt (Judge: `{j_mdl}`)**: "
@@ -364,7 +364,7 @@ def write_multi_model_hub(
             ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
             dg = aw["official_final_gated_pct"] - ab["official_final_gated_pct"]
             cls = "green" if dg >= 0 else ""
-            j_m = ob.get("judge_model") or "deepseek-v4.1-flash-1214"
+            j_m = ob.get("judge_model") or "gpt-6-luna"
             lb_rows_html.append(
                 f"<tr>"
                 f'<td><strong><code>{html.escape(m)}</code></strong> · {html.escape(lbl)} · '
@@ -629,7 +629,7 @@ def build_hard14_section_md(subset: dict) -> str:
     recs, eff = subset["records"], subset["eff"]
     n = len(recs)
     eb, ew = eff["baseline"], eff["with_skill"]
-    j_m = p3.get("judge_model") or "deepseek-v4.1-flash-1214"
+    j_m = p3.get("judge_model") or "gpt-6-luna"
 
     top_rows = [
         "| Protocol | Stage 1 Sandbox (Base → Skill) | Stage 2 OCCT Valid (Base → Skill) | Official Final Score (Base → Skill) | Avg Attempts | Wall Time (Base → Skill) | Input Tokens (Base → Skill) | Output Tokens (Base → Skill) | Shell Cmds (Base → Skill) |",
@@ -715,7 +715,7 @@ def write_muse_benchmark_readme(
         eb, ew = s_all["baseline"], s_all["with_skill"]
         for lbl, ob in (("1st Attempt", off_s1), ("Up to 3 Attempts", off_p3)):
             ab, aw = ob["arms"]["baseline"], ob["arms"]["with_skill"]
-            j_m = ob.get("judge_model") or "deepseek-v4.1-flash-1214"
+            j_m = ob.get("judge_model") or "gpt-6-luna"
             top_rows.append(
                 f"| **`{m}`** | {lbl} | `{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106` | "
                 f"`{ab['stage2_all_pass']}/106` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/106` ({aw['stage2_all_pass_pct']:.1f}%)** | "
@@ -900,10 +900,10 @@ Representative 3-column renders (**Official MUSE Reference | Baseline | With-Ski
 
 ```bash
 # Run 106-task MUSE generation (supports --runner codex or --runner claude)
-python experiments/run_muse_model.py --runner claude --model deepseek-v4.1-flash-1214 --api-model deepseek/deepseek-v4.1-flash --workers 10
+python experiments/run_muse_model.py --runner codex --model gpt-6-luna --api-model gpt-6-luna --workers 10
 
 # Run official 3-stage MUSE evaluation & 6-category VLM rubric judge
-python experiments/run_muse_official_eval.py --models deepseek-v4.1-flash-1214 --judge-runner claude --judge-model deepseek-v4.1-flash-1214 --judge-api-model deepseek/deepseek-v4.1-flash --workers 10
+python experiments/run_muse_official_eval.py --models gpt-6-luna --judge-runner codex --judge-model gpt-6-luna --judge-api-model gpt-6-luna --workers 10
 
 # Rebuild docs/ galleries & READMEs, then run lint & unit tests
 python scripts/build_docs_galleries.py
