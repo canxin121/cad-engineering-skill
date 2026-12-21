@@ -1,6 +1,6 @@
 {
   "benchmark": "muse_official_3stage",
-  "evaluated_model": "deepseek-v4.1-flash-1214-zero-imprint-v3-full106",
+  "evaluated_model": "deepseek-v4.1-flash-1214-v5-puregen-full106",
   "judge_model": "deepseek-v4.1-flash-1214",
   "total_tasks": 106,
   "arms": {
@@ -44,24 +44,24 @@
       "stage2_component_count_match": 106,
       "stage2_all_pass": 106,
       "stage2_all_pass_pct": 100.0,
-      "stage3_raw_rubric_pct": 99.1,
-      "official_final_gated_pct": 99.1,
+      "stage3_raw_rubric_pct": 98.0,
+      "official_final_gated_pct": 98.0,
       "official_strict_6of6_pass": 103,
       "category_raw_pct": {
-        "Assembly Readiness": 100.0,
-        "Joint Design": 98.1,
-        "Tolerance": 99.1,
+        "Assembly Readiness": 97.2,
+        "Joint Design": 97.2,
+        "Tolerance": 98.1,
         "Functional Adaptation": 99.1,
-        "Usage Stability": 99.1,
-        "Manufacturability": 99.1
+        "Usage Stability": 98.1,
+        "Manufacturability": 98.1
       },
       "category_gated_pct": {
-        "Assembly Readiness": 100.0,
-        "Joint Design": 98.1,
-        "Tolerance": 99.1,
+        "Assembly Readiness": 97.2,
+        "Joint Design": 97.2,
+        "Tolerance": 98.1,
         "Functional Adaptation": 99.1,
-        "Usage Stability": 99.1,
-        "Manufacturability": 99.1
+        "Usage Stability": 98.1,
+        "Manufacturability": 98.1
       }
     }
   },
