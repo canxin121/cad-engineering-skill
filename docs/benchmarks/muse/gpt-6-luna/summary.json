@@ -1,13 +1,13 @@
 {
   "benchmark": "muse",
-  "model": "gpt-6-luna-v20-full106",
+  "model": "gpt-6-luna",
   "runner": "codex",
   "api_model": "gpt-6-luna",
   "protocol": "fresh_pass@1_no_resume",
   "max_attempts": 1,
   "completed_tasks": 106,
   "total_tasks": 106,
-  "elapsed_s": 110.2,
+  "elapsed_s": 3.7,
   "slices": {
     "all": {
       "baseline": {

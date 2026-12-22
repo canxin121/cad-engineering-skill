@@ -23,14 +23,11 @@ DOCS_MUSE = DOCS / "benchmarks" / "muse"
 README = REPO / "README.md"
 
 MODEL_ORDER = ["gpt-6-luna"]
-MODEL_SOURCE_DIR = {
-    "gpt-6-luna": "gpt-6-luna-v20-full106",
-}
 HARD14_SUBSET: str | None = None
 
 
 def model_results_dir(model: str) -> Path:
-    return RESULTS_MUSE / MODEL_SOURCE_DIR.get(model, model)
+    return RESULTS_MUSE / model
 
 
 def compute_single_eff(tids: list[str], records: dict[str, dict[str, dict]], arm: str) -> dict[str, float]:
@@ -229,8 +226,12 @@ def verify_and_sync_model_docs(
     dst_comp.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src_dir / "summary.json", dst_dir / "summary.json")
     for off_f in ("official_summary.json", "official_sample1_summary.json"):
-        if (src_dir / off_f).is_file():
-            shutil.copy2(src_dir / off_f, dst_dir / off_f)
+        src_off = src_dir / off_f
+        dst_off = dst_dir / off_f
+        if src_off.is_file():
+            shutil.copy2(src_off, dst_off)
+        elif dst_off.is_file():
+            dst_off.unlink()
 
     for tid in sorted(records.keys()):
         png = src_comp / f"compare_{tid}.png"

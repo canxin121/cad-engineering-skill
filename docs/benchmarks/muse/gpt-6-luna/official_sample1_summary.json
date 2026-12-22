@@ -1,6 +1,6 @@
 {
   "benchmark": "muse_official_3stage",
-  "evaluated_model": "gpt-6-luna-v20-full106",
+  "evaluated_model": "gpt-6-luna",
   "judge_model": "gpt-6-luna",
   "total_tasks": 106,
   "arms": {
