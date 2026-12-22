@@ -24,7 +24,7 @@ README = REPO / "README.md"
 
 MODEL_ORDER = ["gpt-6-luna"]
 MODEL_SOURCE_DIR = {
-    "gpt-6-luna": "gpt-6-luna-v13-full106",
+    "gpt-6-luna": "gpt-6-luna-v20-full106",
 }
 HARD14_SUBSET: str | None = None
 
@@ -638,7 +638,7 @@ def build_hard14_section_md(subset: dict) -> str:
         top_rows.append(
             f"| {lbl} | `{ab['stage1_sandbox_ok']}/{n} → {aw['stage1_sandbox_ok']}/{n}` | "
             f"`{ab['stage2_all_pass']}/{n}` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/{n}` ({aw['stage2_all_pass_pct']:.1f}%)** | "
-            f"`{ab['stage3_raw_rubric_pct']:.1f}%` → `{aw['stage3_raw_rubric_pct']:.1f}%` | "
+            f"`{ab['stage3_raw_rubric_pct']:.1f}%` → **`{aw['stage3_raw_rubric_pct']:.1f}%`** | "
             f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%`** ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])}) | "
             f"`{eb['avg_attempts']:.2f} → {ew['avg_attempts']:.2f}` | "
             f"`{eb['avg_wall_s_total']:.1f}s → {ew['avg_wall_s_total']:.1f}s` (**{fmt_pct_delta(eb['avg_wall_s_total'], ew['avg_wall_s_total'])}**) | "
@@ -714,7 +714,7 @@ def write_muse_benchmark_readme(
         top_rows.append(
             f"| **`{m}`** | `{ab['stage1_sandbox_ok']}/106 → {aw['stage1_sandbox_ok']}/106` | "
             f"`{ab['stage2_all_pass']}/106` ({ab['stage2_all_pass_pct']:.1f}%) → **`{aw['stage2_all_pass']}/106` ({aw['stage2_all_pass_pct']:.1f}%)** | "
-            f"`{ab['stage3_raw_rubric_pct']:.1f}%` → `{aw['stage3_raw_rubric_pct']:.1f}%` | "
+            f"`{ab['stage3_raw_rubric_pct']:.1f}%` → **`{aw['stage3_raw_rubric_pct']:.1f}%`** | "
             f"`{ab['official_final_gated_pct']:.1f}%` → **`{aw['official_final_gated_pct']:.1f}%`** ({fmt_pp(ab['official_final_gated_pct'], aw['official_final_gated_pct'])}) | "
             f"`{eb['wall']:.1f}s → {ew['wall']:.1f}s` (**{fmt_pct_delta(eb['wall'], ew['wall'])}**) | "
             f"`{eb['in_tok']/1000:.1f}k → {ew['in_tok']/1000:.1f}k` (**{fmt_pct_delta(eb['in_tok'], ew['in_tok'])}**) | "
@@ -801,7 +801,7 @@ def update_readme(
             b1, w1 = off_s1["arms"]["baseline"], off_s1["arms"]["with_skill"]
             s1_s = f"`{b1['stage1_sandbox_ok']}/106` → **`{w1['stage1_sandbox_ok']}/106`**"
             s2_s = f"`{b1['stage2_all_pass']}/106` → **`{w1['stage2_all_pass']}/106`**"
-            s3r_s = f"`{b1['stage3_raw_rubric_pct']:.1f}%` → `{w1['stage3_raw_rubric_pct']:.1f}%`"
+            s3r_s = f"`{b1['stage3_raw_rubric_pct']:.1f}%` → **`{w1['stage3_raw_rubric_pct']:.1f}%`**"
             f1_s = f"`{b1['official_final_gated_pct']:.1f}%` → **`{w1['official_final_gated_pct']:.1f}%`** ({fmt_pp(b1['official_final_gated_pct'], w1['official_final_gated_pct'])})"
             hl_parts.append(
                 f"**{b1['official_final_gated_pct']:.1f}% → {w1['official_final_gated_pct']:.1f}%** ({fmt_pp(b1['official_final_gated_pct'], w1['official_final_gated_pct'])}) on `{m}`"
@@ -854,6 +854,7 @@ def update_readme(
             "",
         ])
 
+    skill_kb = (REPO / "skills" / "cad-engineering" / "SKILL.md").stat().st_size / 1000.0
     readme_md = f"""# CAD Engineering Skill
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
@@ -863,7 +864,7 @@ def update_readme(
 
 Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
-- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`18.7 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`{skill_kb:.1f} KB`) + pure-general OCCT verifier (`24` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
 - **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching {", ".join(hl_parts)}.
 
@@ -915,7 +916,7 @@ cad-engineering-skill/
 ├── experiments/               # Multi-benchmark adapters, runners & official 3-stage MUSE evaluator
 ├── scripts/                   # VTK B-rep renderer, ISO 4-view drawing renderer & docs builder
 ├── data/                      # Task catalogs & release manifests
-└── tests/                     # Unit tests for toolkit & benchmark agnosticism (35 tests)
+└── tests/                     # Unit tests for toolkit & benchmark agnosticism (34 tests)
 ```
 """
     README.write_text(readme_md, encoding="utf-8")

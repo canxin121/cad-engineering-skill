@@ -7,9 +7,9 @@
 
 Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
-- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`18.7 KB`) + pure-general OCCT verifier (`22` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`10.7 KB`) + pure-general OCCT verifier (`24` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
-- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **80.8% → 93.2%** (+12.4 pp) on `gpt-6-luna`.
+- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **80.8% → 97.8%** (+17.0 pp) on `gpt-6-luna`.
 
 ## Quick Start
 
@@ -30,7 +30,7 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 | Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Stage 3 Raw | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`gpt-6-luna`** | `105/106` → **`105/106`** | `89/106` → **`105/106`** | `94.3%` → `93.2%` | `80.8%` → **`93.2%`** (+12.4 pp) | `197.6s → 280.1s` | `172.9k → 358.8k` | `4,970 → 5,307` | `4.0 → 5.6` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
+| **`gpt-6-luna`** | `105/106` → **`106/106`** | `89/106` → **`106/106`** | `94.3%` → **`97.8%`** | `80.8%` → **`97.8%`** (+17.0 pp) | `197.6s → 86.2s` | `172.9k → 64.0k` | `4,970 → 3,614` | `4.0 → 2.8` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
 
 ## Visual Highlights
 
@@ -75,5 +75,5 @@ cad-engineering-skill/
 ├── experiments/               # Multi-benchmark adapters, runners & official 3-stage MUSE evaluator
 ├── scripts/                   # VTK B-rep renderer, ISO 4-view drawing renderer & docs builder
 ├── data/                      # Task catalogs & release manifests
-└── tests/                     # Unit tests for toolkit & benchmark agnosticism (35 tests)
+└── tests/                     # Unit tests for toolkit & benchmark agnosticism (34 tests)
 ```
