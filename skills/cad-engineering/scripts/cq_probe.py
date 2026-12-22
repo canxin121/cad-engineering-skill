@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -970,7 +972,8 @@ if not occt_valid or invalid_solids:
         "targets": invalid_solids[:8] or [var_name],
         "fix": (
             f"Fix invalid OCCT solid(s): {invalid_solids[:8] or [var_name]}{detail_str}; "
-            "check crossing/reversed vertices in 2D polygon profiles (SelfIntersectingWire), duplicate polyline points, or overlapping raw Compound cutters."
+            "check crossing/reversed vertices in 2D polygon profiles (SelfIntersectingWire), duplicate polyline points, or overlapping raw Compound cutters. "
+            "For thick curved ribbons, offset a monotonic centerline with moderate half-thickness and verify zero 2D segment crossings between outer/return runs before extruding."
         ),
     })
 if inverted_solids:
@@ -1128,7 +1131,8 @@ if expected_solids is not None and n_solids != int(expected_solids):
         "targets": [var_name],
         "fix": (
             f"Expected {expected_solids} solid(s), got {n_solids}. "
-            f"Smallest solids: {solid_list_str}. Check for disjoint .union() sub-features or cuts bisecting a solid."
+            f"Smallest solids: {solid_list_str}. Check for disjoint .union() sub-features or cuts bisecting a solid "
+            "(keep max(s.Solids(), key=lambda x: x.Volume()) after trimming, or cut mortises in posts with rail tenons rather than bisecting rails)."
         ),
     })
 
@@ -1623,6 +1627,45 @@ def _static_issues_to_fixes(static: dict[str, Any], target: str) -> list[dict[st
     return fixes
 
 
+_BORE_PARAM_RE = re.compile(
+    r"^(?:hole|pin|dowel|nail|screw|bolt|bore|fastener)_(?:radius|r|dia|diameter)$",
+    re.IGNORECASE,
+)
+
+
+def _check_unused_bore_params(code: str, dyn: dict[str, Any]) -> list[dict[str, Any]]:
+    """Flag scripts that declare a positive bore/fastener radius parameter yet produce zero cylindrical faces."""
+    surfaces = dyn.get("surfaces") or {}
+    if int(surfaces.get("CYLINDER", 0)) > 0:
+        return []
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    declared: list[str] = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+            val = node.value.value
+            if isinstance(val, (int, float)) and not isinstance(val, bool) and float(val) > 0.0:
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name) and _BORE_PARAM_RE.match(tgt.id):
+                        declared.append(tgt.id)
+    if not declared:
+        return []
+    return [
+        {
+            "sev": "err",
+            "code": "UNUSED_BORE_PARAMETER",
+            "targets": declared,
+            "fix": (
+                f"Declared fastener/bore parameter(s) {', '.join(declared)} but the built B-Rep contains zero "
+                "cylindrical faces. Drill the specified coaxial bores across every mating joint (build all solids "
+                "first, define each shared bore once spanning both mating solids, and cut every intersecting solid)."
+            ),
+        }
+    ]
+
+
 def _dedupe_fixes(fixes: list[dict[str, Any]]) -> list[dict[str, Any]]:
     seen: set[tuple[str, str, tuple[str, ...], str]] = set()
     out: list[dict[str, Any]] = []
@@ -1884,7 +1927,7 @@ def probe_cadquery(
         result["pass_preflight"] = False
         return result
 
-    all_fixes = _dedupe_fixes(static_fixes + dyn_issues)
+    all_fixes = _dedupe_fixes(static_fixes + dyn_issues + _check_unused_bore_params(code, dyn))
     result["actionable_fixes"] = all_fixes
     result["pass_preflight"] = not any(item["sev"] == "err" for item in all_fixes)
 

@@ -1049,3 +1049,55 @@ class CadKitStandaloneCliTest(TestCase):
             text = path.read_text(encoding="utf-8")
             for term in forbidden:
                 self.assertNotIn(term.lower(), text.lower(), f"Found forbidden term '{term}' in {path}")
+
+    def test_unused_bore_parameter_detection(self):
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        import cq_probe
+
+        missing = cq_probe._check_unused_bore_params(
+            "hole_radius = 1.5\nboard_w = 30.0\n",
+            {"surfaces": {"PLANE": 12}},
+        )
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]["code"], "UNUSED_BORE_PARAMETER")
+        self.assertEqual(missing[0]["targets"], ["hole_radius"])
+
+        present = cq_probe._check_unused_bore_params(
+            "hole_radius = 1.5\n",
+            {"surfaces": {"PLANE": 12, "CYLINDER": 4}},
+        )
+        self.assertEqual(present, [])
+
+        unrelated = cq_probe._check_unused_bore_params(
+            "width = 100.0\nheight = 50.0\n",
+            {"surfaces": {"PLANE": 6}},
+        )
+        self.assertEqual(unrelated, [])
+
+    def test_non_ruled_periodic_loft_static_check(self):
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        from static_checks import check_cadquery_static
+
+        bad_code = (
+            "import cadquery as cq\n"
+            "e = cq.Edge.makeSpline([], periodic=True)\n"
+            "result = cq.Solid.makeLoft([], ruled=False)\n"
+        )
+        bad_res = check_cadquery_static(bad_code, mode="single")
+        self.assertFalse(bad_res["ok"])
+        self.assertIn("NON_RULED_PERIODIC_LOFT", [it["code"] for it in bad_res["issues"]])
+
+        good_ruled = (
+            "import cadquery as cq\n"
+            "e = cq.Edge.makeSpline([], periodic=True)\n"
+            "result = cq.Solid.makeLoft([], ruled=True)\n"
+        )
+        self.assertTrue(check_cadquery_static(good_ruled, mode="single")["ok"])
+
+        good_non_periodic = (
+            "import cadquery as cq\n"
+            "result = cq.Solid.makeLoft([], ruled=False)\n"
+        )
+        self.assertTrue(check_cadquery_static(good_non_periodic, mode="single")["ok"])

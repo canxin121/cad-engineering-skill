@@ -248,6 +248,8 @@ def check_cadquery_static(code: str, mode: str = "assembly", max_chars: int = 24
     gui_display_lines: list[int] = []
     uses_assembly = False
     math_attr_lines: list[int] = []
+    has_periodic_spline = False
+    non_ruled_loft_lines: list[int] = []
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -263,6 +265,27 @@ def check_cadquery_static(code: str, mode: str = "assembly", max_chars: int = 24
             for kw in node.keywords:
                 if kw.arg == "combine" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
                     uses_assembly = True
+                if kw.arg == "periodic" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                    has_periodic_spline = True
+            call_name = (
+                node.func.id
+                if isinstance(node.func, ast.Name)
+                else (node.func.attr if isinstance(node.func, ast.Attribute) else "")
+            )
+            if call_name in {"makeLoft", "loft"}:
+                for kw in node.keywords:
+                    if kw.arg == "ruled" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
+                        non_ruled_loft_lines.append(ln)
+            elif call_name == "BRepOffsetAPI_ThruSections":
+                if (
+                    len(node.args) >= 2
+                    and isinstance(node.args[1], ast.Constant)
+                    and node.args[1].value is False
+                ):
+                    non_ruled_loft_lines.append(ln)
+                for kw in node.keywords:
+                    if kw.arg == "ruled" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
+                        non_ruled_loft_lines.append(ln)
             if isinstance(node.func, ast.Name):
                 fname = node.func.id
                 if fname in {"show_object", "show"}:
@@ -349,6 +372,21 @@ def check_cadquery_static(code: str, mode: str = "assembly", max_chars: int = 24
             fix=(
                 f"GUI display call detected at line(s) {sorted(set(gui_display_lines))[:5]}; "
                 "remove in headless runs."
+            ),
+        )
+
+    if has_periodic_spline and non_ruled_loft_lines:
+        _add_issue(
+            issues,
+            errors,
+            warnings,
+            sev="err",
+            code="NON_RULED_PERIODIC_LOFT",
+            fix=(
+                f"Non-ruled loft (`ruled=False`) combined with periodic spline sections at line(s) "
+                f"{sorted(set(non_ruled_loft_lines))[:5]}; in OCCT this produces closed periodic BSpline "
+                "shells prone to overshoot and dropped HLR silhouettes. Use `revolve(360)` for axisymmetric "
+                "shells or ruled `BRepOffsetAPI_ThruSections(False, True, 1e-6)` / `ruled=True`."
             ),
         )
 
