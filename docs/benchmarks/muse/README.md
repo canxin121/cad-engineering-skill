@@ -48,70 +48,70 @@ Evaluated across **all 106 official [MUSE](https://dong7313.github.io/muse-bench
 
 Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Skill**. Browse all 106 tasks per model in [`docs/index.html`](../../index.html).
 
-### 1. Double-Back Dining Chair (`chair_3_double_back`, 28 parts, Official Rubric `6/6 → 6/6`)
-
-![Double-Back Dining Chair](gpt-6-luna/comparisons/compare_chair_3_double_back.png)
-
-### 2. Multi-Tier Plant Shelf (`plant_shelf`, 36 parts, Official Rubric `0/6 → 6/6`)
-
-![Multi-Tier Plant Shelf](gpt-6-luna/comparisons/compare_plant_shelf.png)
-
-### 3. Octagonal Splayed Stool (`stool_octagon`, 11 parts, Official Rubric `6/6 → 6/6`)
-
-![Octagonal Splayed Stool](gpt-6-luna/comparisons/compare_stool_octagon.png)
-
-### 4. Slotted Ergonomic Laptop Stand (`laptop_stand_2`, 5 parts, Official Rubric `6/6 → 6/6`)
-
-![Slotted Ergonomic Laptop Stand](gpt-6-luna/comparisons/compare_laptop_stand_2.png)
-
-### 5. Twisted Wave Organic Vase (`vase_wave_twist`, 1 part, Official Rubric `6/6 → 6/6`)
-
-![Twisted Wave Organic Vase](gpt-6-luna/comparisons/compare_vase_wave_twist.png)
-
-### 6. Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts, Official Rubric `6/6 → 6/6`)
-
-![Tall Multi-Tier Bookshelf](gpt-6-luna/comparisons/compare_bookshelf.png)
-
-### 7. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts, Official Rubric `6/6 → 6/6`)
-
-![Three-Tier Slatted Shoe Rack](gpt-6-luna/comparisons/compare_shoe_rack.png)
-
-### 8. Heavy-Duty Timber Workbench (`workbench`, 39 parts, Official Rubric `0/6 → 6/6`)
+### 1. Heavy-Duty Timber Workbench (`workbench`, 39 parts, Official Rubric `0/6 → 6/6`)
 
 ![Heavy-Duty Timber Workbench](gpt-6-luna/comparisons/compare_workbench.png)
 
-### 9. Ladder-Back Dining Chair (`chair_ladder`, 8 parts, Official Rubric `6/6 → 6/6`)
+### 2. Multi-Tier Slatted Plant Shelf (`plant_shelf`, 36 parts, Official Rubric `0/6 → 6/6`)
 
-![Ladder-Back Dining Chair](gpt-6-luna/comparisons/compare_chair_ladder.png)
+![Multi-Tier Slatted Plant Shelf](gpt-6-luna/comparisons/compare_plant_shelf.png)
 
-### 10. Curved Z-Cantilever Rocking Chair (`chair_2_rocker`, 2 parts, Official Rubric `6/6 → 6/6`)
+### 3. Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts, Official Rubric `6/6 → 6/6`)
 
-![Curved Z-Cantilever Rocking Chair](gpt-6-luna/comparisons/compare_chair_2_rocker.png)
+![Tall Multi-Tier Bookshelf](gpt-6-luna/comparisons/compare_bookshelf.png)
 
-### 11. Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts, Official Rubric `6/6 → 6/6`)
+### 4. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts, Official Rubric `6/6 → 6/6`)
+
+![Three-Tier Slatted Shoe Rack](gpt-6-luna/comparisons/compare_shoe_rack.png)
+
+### 5. Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts, Official Rubric `6/6 → 6/6`)
+
+![Tall Frame Coat Rack with Bottom Shelf](gpt-6-luna/comparisons/compare_coat_rack.png)
+
+### 6. Square Timber Bar Stool (`stool_bar_square`, 13 parts, Official Rubric `0/6 → 6/6`)
+
+![Square Timber Bar Stool](gpt-6-luna/comparisons/compare_stool_bar_square.png)
+
+### 7. Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts, Official Rubric `6/6 → 6/6`)
 
 ![Hexagonal Tall Bar Stool](gpt-6-luna/comparisons/compare_stool_hex_bar.png)
+
+### 8. Tapered-Leg Timber Stool (`stool_tapered_legs`, 11 parts, Official Rubric `0/6 → 6/6`)
+
+![Tapered-Leg Timber Stool](gpt-6-luna/comparisons/compare_stool_tapered_legs.png)
+
+### 9. Round Tripod Bar Stool (`stool_tripod_bar`, 10 parts, Official Rubric `0/6 → 6/6`)
+
+![Round Tripod Bar Stool](gpt-6-luna/comparisons/compare_stool_tripod_bar.png)
+
+### 10. Round Timber Bar Stool (`stool_bar_round`, 9 parts, Official Rubric `0/6 → 6/6`)
+
+![Round Timber Bar Stool](gpt-6-luna/comparisons/compare_stool_bar_round.png)
+
+### 11. Round Splayed-Leg Stool (`stool_splayed_round`, 9 parts, Official Rubric `0/6 → 6/6`)
+
+![Round Splayed-Leg Stool](gpt-6-luna/comparisons/compare_stool_splayed_round.png)
 
 ### 12. Round Tripod Stool (`stool_round_tripod`, 7 parts, Official Rubric `6/6 → 6/6`)
 
 ![Round Tripod Stool](gpt-6-luna/comparisons/compare_stool_round_tripod.png)
 
-### 13. Compact Sloped Laptop Stand (`laptop_stand_1`, 3 parts, Official Rubric `2/6 → 4/6`)
+### 13. Four-Legged Timber Dining Chair (`chair`, 6 parts, Official Rubric `0/6 → 6/6`)
 
-![Compact Sloped Laptop Stand](gpt-6-luna/comparisons/compare_laptop_stand_1.png)
+![Four-Legged Timber Dining Chair](gpt-6-luna/comparisons/compare_chair.png)
 
-### 14. Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts, Official Rubric `6/6 → 6/6`)
-
-![Tall Frame Coat Rack with Bottom Shelf](gpt-6-luna/comparisons/compare_coat_rack.png)
-
-### 15. CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts, Official Rubric `6/6 → 6/6`)
+### 14. CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts, Official Rubric `6/6 → 6/6`)
 
 ![CNC Dining Trestle Table](gpt-6-luna/comparisons/compare_cnc_table_dining_trestle.png)
 
-### 16. Asymmetric Multi-Bay CNC TV Stand (`cnc_tv_stand_asym_media`, 9 parts, Official Rubric `6/6 → 6/6`)
+### 15. Freestanding Pegboard Display Stand (`pegboard_stand`, 2 parts, Official Rubric `6/6 → 6/6`)
 
-![Asymmetric Multi-Bay CNC TV Stand](gpt-6-luna/comparisons/compare_cnc_tv_stand_asym_media.png)
+![Freestanding Pegboard Display Stand](gpt-6-luna/comparisons/compare_pegboard_stand.png)
 
-### 17. Over-the-Door Hook Rack (`over_the_door_hook`, 21 parts, Official Rubric `0/6 → 6/6`)
+### 16. 3D-Printed Fluted Square Pen Holder (`pen_holder_print_fluted_square`, 1 part, Official Rubric `6/6 → 6/6`)
 
-![Over-the-Door Hook Rack](gpt-6-luna/comparisons/compare_over_the_door_hook.png)
+![3D-Printed Fluted Square Pen Holder](gpt-6-luna/comparisons/compare_pen_holder_print_fluted_square.png)
+
+### 17. Classic Tapered Urn Vase (`vase_urn_classic`, 1 part, Official Rubric `6/6 → 6/6`)
+
+![Classic Tapered Urn Vase](gpt-6-luna/comparisons/compare_vase_urn_classic.png)

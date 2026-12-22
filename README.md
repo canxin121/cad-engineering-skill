@@ -37,21 +37,21 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 Representative 3-column renders (**Official MUSE Reference | Baseline | With-Skill**). Browse all 106 tasks in [`docs/index.html`](docs/index.html).
 
-**Tall Multi-Tier Bookshelf** (`bookshelf`, 44 parts)
+**Heavy-Duty Timber Workbench** (`workbench`, 39 parts)
 
-![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_bookshelf.png)
+![Heavy-Duty Timber Workbench](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_workbench.png)
 
-**Double-Back Dining Chair** (`chair_3_double_back`, 28 parts)
+**Multi-Tier Slatted Plant Shelf** (`plant_shelf`, 36 parts)
 
-![Double-Back Dining Chair](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_chair_3_double_back.png)
+![Multi-Tier Slatted Plant Shelf](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_plant_shelf.png)
 
-**Over-the-Door Hook Rack** (`over_the_door_hook`, 21 parts)
+**Tapered-Leg Timber Stool** (`stool_tapered_legs`, 11 parts)
 
-![Over-the-Door Hook Rack](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_over_the_door_hook.png)
+![Tapered-Leg Timber Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_tapered_legs.png)
 
-**Twisted Wave Organic Vase** (`vase_wave_twist`, 1 part)
+**Round Tripod Bar Stool** (`stool_tripod_bar`, 10 parts)
 
-![Twisted Wave Organic Vase](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_vase_wave_twist.png)
+![Round Tripod Bar Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_tripod_bar.png)
 
 ## Reproducing Benchmarks
 

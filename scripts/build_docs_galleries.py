@@ -48,30 +48,30 @@ RUBRIC_CATEGORIES = [
 ]
 
 SHOWCASE_17 = [
-    ("chair_3_double_back", "Double-Back Dining Chair", "28 parts"),
-    ("plant_shelf", "Multi-Tier Plant Shelf", "36 parts"),
-    ("stool_octagon", "Octagonal Splayed Stool", "11 parts"),
-    ("laptop_stand_2", "Slotted Ergonomic Laptop Stand", "5 parts"),
-    ("vase_wave_twist", "Twisted Wave Organic Vase", "1 part"),
+    ("workbench", "Heavy-Duty Timber Workbench", "39 parts"),
+    ("plant_shelf", "Multi-Tier Slatted Plant Shelf", "36 parts"),
     ("bookshelf", "Tall Multi-Tier Bookshelf", "44 parts"),
     ("shoe_rack", "Three-Tier Slatted Shoe Rack", "38 parts"),
-    ("workbench", "Heavy-Duty Timber Workbench", "39 parts"),
-    ("chair_ladder", "Ladder-Back Dining Chair", "8 parts"),
-    ("chair_2_rocker", "Curved Z-Cantilever Rocking Chair", "2 parts"),
-    ("stool_hex_bar", "Hexagonal Tall Bar Stool", "13 parts"),
-    ("stool_round_tripod", "Round Tripod Stool", "7 parts"),
-    ("laptop_stand_1", "Compact Sloped Laptop Stand", "3 parts"),
     ("coat_rack", "Tall Frame Coat Rack with Bottom Shelf", "23 parts"),
+    ("stool_bar_square", "Square Timber Bar Stool", "13 parts"),
+    ("stool_hex_bar", "Hexagonal Tall Bar Stool", "13 parts"),
+    ("stool_tapered_legs", "Tapered-Leg Timber Stool", "11 parts"),
+    ("stool_tripod_bar", "Round Tripod Bar Stool", "10 parts"),
+    ("stool_bar_round", "Round Timber Bar Stool", "9 parts"),
+    ("stool_splayed_round", "Round Splayed-Leg Stool", "9 parts"),
+    ("stool_round_tripod", "Round Tripod Stool", "7 parts"),
+    ("chair", "Four-Legged Timber Dining Chair", "6 parts"),
     ("cnc_table_dining_trestle", "CNC Dining Trestle Table", "4 parts"),
-    ("cnc_tv_stand_asym_media", "Asymmetric Multi-Bay CNC TV Stand", "9 parts"),
-    ("over_the_door_hook", "Over-the-Door Hook Rack", "21 parts"),
+    ("pegboard_stand", "Freestanding Pegboard Display Stand", "2 parts"),
+    ("pen_holder_print_fluted_square", "3D-Printed Fluted Square Pen Holder", "1 part"),
+    ("vase_urn_classic", "Classic Tapered Urn Vase", "1 part"),
 ]
 
 SHOWCASE_4 = [
-    ("bookshelf", "Tall Multi-Tier Bookshelf", "44 parts"),
-    ("chair_3_double_back", "Double-Back Dining Chair", "28 parts"),
-    ("over_the_door_hook", "Over-the-Door Hook Rack", "21 parts"),
-    ("vase_wave_twist", "Twisted Wave Organic Vase", "1 part"),
+    ("workbench", "Heavy-Duty Timber Workbench", "39 parts"),
+    ("plant_shelf", "Multi-Tier Slatted Plant Shelf", "36 parts"),
+    ("stool_tapered_legs", "Tapered-Leg Timber Stool", "11 parts"),
+    ("stool_tripod_bar", "Round Tripod Bar Stool", "10 parts"),
 ]
 
 
