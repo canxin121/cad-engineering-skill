@@ -9,7 +9,7 @@ Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineeri
 
 - **Drop-in Pure-General Agent Skill**: Compact, zero-overfitting `SKILL.md` (`10.7 KB`) + pure-general OCCT verifier (`24` universal checks, `0` domain-specific heuristics) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, coaxial mating holes, anti-tipping stability, and STEP round-trip validity, with optional `--render-views` visual self-audit.
-- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **80.8% → 97.8%** (+17.0 pp) on `gpt-6-luna`.
+- **Official MUSE 3-Stage Funnel Evaluation**: Scored strictly under the upstream [MUSE](https://dong7313.github.io/muse-benchmark/) 3-stage funnel (Stage 1 Sandbox → Stage 2 OCCT Geometry & No-Overlap → Stage 3 6-Category VLM Rubric) plus Wall Time, Input/Output Tokens, and Shell Commands — reaching **80.8% → 97.8%** (+17.0 pp) on `gpt-6-luna`, **77.7% → 96.4%** (+18.7 pp) on `deepseek-v4.1-flash-1214`.
 
 ## Quick Start
 
@@ -31,6 +31,7 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 | Model | Stage 1 Sandbox | Stage 2 OCCT Valid | Stage 3 Raw | Official Final Score | Wall Time | Input Tokens | Output Tokens | Shell Cmds | Gallery |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`gpt-6-luna`** | `105/106` → **`106/106`** | `89/106` → **`106/106`** | `94.3%` → **`97.8%`** | `80.8%` → **`97.8%`** (+17.0 pp) | `197.6s → 86.2s` | `172.9k → 64.0k` | `4,970 → 3,614` | `4.0 → 2.8` | [HTML](docs/benchmarks/muse/gpt-6-luna/index.html) · [MD](docs/benchmarks/muse/gpt-6-luna/GALLERY.md) |
+| **`deepseek-v4.1-flash-1214`** | `91/106` → **`104/106`** | `85/106` → **`104/106`** | `82.2%` → **`96.4%`** | `77.7%` → **`96.4%`** (+18.7 pp) | `340.4s → 141.8s` | `440.8k → 113.6k` | `43,648 → 25,515` | `10.7 → 3.4` | [HTML](docs/benchmarks/muse/deepseek-v4.1-flash-1214/index.html) · [MD](docs/benchmarks/muse/deepseek-v4.1-flash-1214/GALLERY.md) |
 
 ## Visual Highlights
 

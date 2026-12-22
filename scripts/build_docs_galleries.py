@@ -22,7 +22,7 @@ DOCS = REPO / "docs"
 DOCS_MUSE = DOCS / "benchmarks" / "muse"
 README = REPO / "README.md"
 
-MODEL_ORDER = ["gpt-6-luna"]
+MODEL_ORDER = ["gpt-6-luna", "deepseek-v4.1-flash-1214"]
 HARD14_SUBSET: str | None = None
 
 
