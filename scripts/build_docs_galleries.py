@@ -68,10 +68,10 @@ SHOWCASE_17 = [
 ]
 
 SHOWCASE_4 = [
-    ("gpt-6-luna", "pen_holder_print_tri_cluster", "3D-Printed Tri-Cluster Pen Holder", "1 part"),
-    ("gpt-6-luna", "vase_gourd_tall", "Tall Organic Gourd Vase", "1 part"),
-    ("gpt-6-luna", "cnc_tv_stand_gallery", "CNC Gallery TV Stand", "6 parts"),
-    ("gpt-6-luna", "stool_octagon", "Octagonal Timber Stool", "11 parts"),
+    ("deepseek-v4.1-flash-1214", "comb_snap_handle_abs", "ABS Snap-Handle Comb", "2 parts"),
+    ("gpt-6-luna", "stool_tapered_legs", "Tapered-Leg Timber Stool", "11 parts"),
+    ("deepseek-v4.1-flash-1214", "stool_bar_round", "Round Timber Bar Stool", "9 parts"),
+    ("gpt-6-luna", "workbench", "Heavy-Duty Timber Workbench", "39 parts"),
 ]
 
 

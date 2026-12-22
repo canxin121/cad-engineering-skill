@@ -37,21 +37,21 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 Representative 3-column renders (**Official MUSE Reference | Baseline | With-Skill**). Browse all 106 tasks in [`docs/index.html`](docs/index.html).
 
-**3D-Printed Tri-Cluster Pen Holder** (`pen_holder_print_tri_cluster`, 1 part, `gpt-6-luna`)
+**ABS Snap-Handle Comb** (`comb_snap_handle_abs`, 2 parts, `deepseek-v4.1-flash-1214`)
 
-![3D-Printed Tri-Cluster Pen Holder](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_pen_holder_print_tri_cluster.png)
+![ABS Snap-Handle Comb](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_comb_snap_handle_abs.png)
 
-**Tall Organic Gourd Vase** (`vase_gourd_tall`, 1 part, `gpt-6-luna`)
+**Tapered-Leg Timber Stool** (`stool_tapered_legs`, 11 parts, `gpt-6-luna`)
 
-![Tall Organic Gourd Vase](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_vase_gourd_tall.png)
+![Tapered-Leg Timber Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_tapered_legs.png)
 
-**CNC Gallery TV Stand** (`cnc_tv_stand_gallery`, 6 parts, `gpt-6-luna`)
+**Round Timber Bar Stool** (`stool_bar_round`, 9 parts, `deepseek-v4.1-flash-1214`)
 
-![CNC Gallery TV Stand](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_cnc_tv_stand_gallery.png)
+![Round Timber Bar Stool](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_stool_bar_round.png)
 
-**Octagonal Timber Stool** (`stool_octagon`, 11 parts, `gpt-6-luna`)
+**Heavy-Duty Timber Workbench** (`workbench`, 39 parts, `gpt-6-luna`)
 
-![Octagonal Timber Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_octagon.png)
+![Heavy-Duty Timber Workbench](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_workbench.png)
 
 ## Reproducing Benchmarks
 
