@@ -37,21 +37,21 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 Representative 3-column renders (**Official MUSE Reference | Baseline | With-Skill**). Browse all 106 tasks in [`docs/index.html`](docs/index.html).
 
-**Heavy-Duty Timber Workbench** (`workbench`, 39 parts)
+**ABS Snap-Handle Comb** (`comb_snap_handle_abs`, 2 parts, `deepseek-v4.1-flash-1214`)
 
-![Heavy-Duty Timber Workbench](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_workbench.png)
+![ABS Snap-Handle Comb](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_comb_snap_handle_abs.png)
 
-**Multi-Tier Slatted Plant Shelf** (`plant_shelf`, 36 parts)
+**CNC Study Desk with Lower Shelf** (`cnc_table_study_shelf`, 5 parts, `gpt-6-luna`)
 
-![Multi-Tier Slatted Plant Shelf](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_plant_shelf.png)
+![CNC Study Desk with Lower Shelf](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_cnc_table_study_shelf.png)
 
-**Tapered-Leg Timber Stool** (`stool_tapered_legs`, 11 parts)
+**Hexagonal Tall Bar Stool** (`stool_hex_bar`, 13 parts, `gpt-6-luna`)
 
-![Tapered-Leg Timber Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_tapered_legs.png)
+![Hexagonal Tall Bar Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_hex_bar.png)
 
-**Round Tripod Bar Stool** (`stool_tripod_bar`, 10 parts)
+**Tall Multi-Tier Bookshelf** (`bookshelf`, 44 parts, `deepseek-v4.1-flash-1214`)
 
-![Round Tripod Bar Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_tripod_bar.png)
+![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_bookshelf.png)
 
 ## Reproducing Benchmarks
 

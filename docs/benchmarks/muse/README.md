@@ -48,33 +48,33 @@ Evaluated across **all 106 official [MUSE](https://dong7313.github.io/muse-bench
 
 Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Skill**. Browse all 106 tasks per model in [`docs/index.html`](../../index.html).
 
-### 1. Heavy-Duty Timber Workbench (`workbench`, 39 parts, Official Rubric `0/6 → 6/6`)
-
-![Heavy-Duty Timber Workbench](gpt-6-luna/comparisons/compare_workbench.png)
-
-### 2. Multi-Tier Slatted Plant Shelf (`plant_shelf`, 36 parts, Official Rubric `0/6 → 6/6`)
-
-![Multi-Tier Slatted Plant Shelf](gpt-6-luna/comparisons/compare_plant_shelf.png)
-
-### 3. Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts, Official Rubric `6/6 → 6/6`)
+### 1. Tall Multi-Tier Bookshelf (`bookshelf`, 44 parts, Official Rubric `6/6 → 6/6`)
 
 ![Tall Multi-Tier Bookshelf](gpt-6-luna/comparisons/compare_bookshelf.png)
 
-### 4. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts, Official Rubric `6/6 → 6/6`)
+### 2. Heavy-Duty Timber Workbench (`workbench`, 39 parts, Official Rubric `0/6 → 6/6`)
+
+![Heavy-Duty Timber Workbench](gpt-6-luna/comparisons/compare_workbench.png)
+
+### 3. Three-Tier Slatted Shoe Rack (`shoe_rack`, 38 parts, Official Rubric `6/6 → 6/6`)
 
 ![Three-Tier Slatted Shoe Rack](gpt-6-luna/comparisons/compare_shoe_rack.png)
+
+### 4. Multi-Tier Slatted Plant Shelf (`plant_shelf`, 36 parts, Official Rubric `0/6 → 6/6`)
+
+![Multi-Tier Slatted Plant Shelf](gpt-6-luna/comparisons/compare_plant_shelf.png)
 
 ### 5. Tall Frame Coat Rack with Bottom Shelf (`coat_rack`, 23 parts, Official Rubric `6/6 → 6/6`)
 
 ![Tall Frame Coat Rack with Bottom Shelf](gpt-6-luna/comparisons/compare_coat_rack.png)
 
-### 6. Square Timber Bar Stool (`stool_bar_square`, 13 parts, Official Rubric `0/6 → 6/6`)
-
-![Square Timber Bar Stool](gpt-6-luna/comparisons/compare_stool_bar_square.png)
-
-### 7. Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts, Official Rubric `6/6 → 6/6`)
+### 6. Hexagonal Tall Bar Stool (`stool_hex_bar`, 13 parts, Official Rubric `6/6 → 6/6`)
 
 ![Hexagonal Tall Bar Stool](gpt-6-luna/comparisons/compare_stool_hex_bar.png)
+
+### 7. Square Timber Bar Stool (`stool_bar_square`, 13 parts, Official Rubric `0/6 → 6/6`)
+
+![Square Timber Bar Stool](gpt-6-luna/comparisons/compare_stool_bar_square.png)
 
 ### 8. Tapered-Leg Timber Stool (`stool_tapered_legs`, 11 parts, Official Rubric `0/6 → 6/6`)
 
@@ -84,34 +84,34 @@ Each `1800 × 620` card compares **Official MUSE Reference | Baseline | With-Ski
 
 ![Round Tripod Bar Stool](gpt-6-luna/comparisons/compare_stool_tripod_bar.png)
 
-### 10. Round Timber Bar Stool (`stool_bar_round`, 9 parts, Official Rubric `0/6 → 6/6`)
+### 10. Asymmetric Multi-Bay CNC TV Stand (`cnc_tv_stand_asym_media`, 9 parts, Official Rubric `6/6 → 6/6`)
 
-![Round Timber Bar Stool](gpt-6-luna/comparisons/compare_stool_bar_round.png)
+![Asymmetric Multi-Bay CNC TV Stand](gpt-6-luna/comparisons/compare_cnc_tv_stand_asym_media.png)
 
-### 11. Round Splayed-Leg Stool (`stool_splayed_round`, 9 parts, Official Rubric `0/6 → 6/6`)
+### 11. Ladder-Back Dining Chair (`chair_ladder`, 8 parts, Official Rubric `6/6 → 6/6`)
 
-![Round Splayed-Leg Stool](gpt-6-luna/comparisons/compare_stool_splayed_round.png)
+![Ladder-Back Dining Chair](gpt-6-luna/comparisons/compare_chair_ladder.png)
 
-### 12. Round Tripod Stool (`stool_round_tripod`, 7 parts, Official Rubric `6/6 → 6/6`)
-
-![Round Tripod Stool](gpt-6-luna/comparisons/compare_stool_round_tripod.png)
-
-### 13. Four-Legged Timber Dining Chair (`chair`, 6 parts, Official Rubric `0/6 → 6/6`)
+### 12. Four-Legged Timber Dining Chair (`chair`, 6 parts, Official Rubric `0/6 → 6/6`)
 
 ![Four-Legged Timber Dining Chair](gpt-6-luna/comparisons/compare_chair.png)
+
+### 13. CNC Study Desk with Lower Shelf (`cnc_table_study_shelf`, 5 parts, Official Rubric `0/6 → 5/6`)
+
+![CNC Study Desk with Lower Shelf](gpt-6-luna/comparisons/compare_cnc_table_study_shelf.png)
 
 ### 14. CNC Dining Trestle Table (`cnc_table_dining_trestle`, 4 parts, Official Rubric `6/6 → 6/6`)
 
 ![CNC Dining Trestle Table](gpt-6-luna/comparisons/compare_cnc_table_dining_trestle.png)
 
-### 15. Freestanding Pegboard Display Stand (`pegboard_stand`, 2 parts, Official Rubric `6/6 → 6/6`)
+### 15. ABS Snap-Handle Comb (`comb_snap_handle_abs`, 2 parts, Official Rubric `4/6 → 6/6`)
 
-![Freestanding Pegboard Display Stand](gpt-6-luna/comparisons/compare_pegboard_stand.png)
+![ABS Snap-Handle Comb](gpt-6-luna/comparisons/compare_comb_snap_handle_abs.png)
 
-### 16. 3D-Printed Fluted Square Pen Holder (`pen_holder_print_fluted_square`, 1 part, Official Rubric `6/6 → 6/6`)
+### 16. Hexagonal Pegboard Display Stand (`pegboard_hex_stand`, 2 parts, Official Rubric `6/6 → 6/6`)
+
+![Hexagonal Pegboard Display Stand](gpt-6-luna/comparisons/compare_pegboard_hex_stand.png)
+
+### 17. 3D-Printed Fluted Square Pen Holder (`pen_holder_print_fluted_square`, 1 part, Official Rubric `6/6 → 6/6`)
 
 ![3D-Printed Fluted Square Pen Holder](gpt-6-luna/comparisons/compare_pen_holder_print_fluted_square.png)
-
-### 17. Classic Tapered Urn Vase (`vase_urn_classic`, 1 part, Official Rubric `6/6 → 6/6`)
-
-![Classic Tapered Urn Vase](gpt-6-luna/comparisons/compare_vase_urn_classic.png)
