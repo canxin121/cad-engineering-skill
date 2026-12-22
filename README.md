@@ -37,21 +37,21 @@ Evaluated across all **106 official MUSE CadQuery tasks** (`baseline` vs. `with_
 
 Representative 3-column renders (**Official MUSE Reference | Baseline | With-Skill**). Browse all 106 tasks in [`docs/index.html`](docs/index.html).
 
-**ABS Snap-Handle Comb** (`comb_snap_handle_abs`, 2 parts, `deepseek-v4.1-flash-1214`)
+**3D-Printed Tri-Cluster Pen Holder** (`pen_holder_print_tri_cluster`, 1 part, `gpt-6-luna`)
 
-![ABS Snap-Handle Comb](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_comb_snap_handle_abs.png)
+![3D-Printed Tri-Cluster Pen Holder](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_pen_holder_print_tri_cluster.png)
 
-**CNC Study Desk with Lower Shelf** (`cnc_table_study_shelf`, 5 parts, `gpt-6-luna`)
+**Tall Organic Gourd Vase** (`vase_gourd_tall`, 1 part, `gpt-6-luna`)
 
-![CNC Study Desk with Lower Shelf](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_cnc_table_study_shelf.png)
+![Tall Organic Gourd Vase](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_vase_gourd_tall.png)
 
-**Hexagonal Tall Bar Stool** (`stool_hex_bar`, 13 parts, `gpt-6-luna`)
+**CNC Gallery TV Stand** (`cnc_tv_stand_gallery`, 6 parts, `gpt-6-luna`)
 
-![Hexagonal Tall Bar Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_hex_bar.png)
+![CNC Gallery TV Stand](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_cnc_tv_stand_gallery.png)
 
-**Tall Multi-Tier Bookshelf** (`bookshelf`, 44 parts, `deepseek-v4.1-flash-1214`)
+**Octagonal Timber Stool** (`stool_octagon`, 11 parts, `gpt-6-luna`)
 
-![Tall Multi-Tier Bookshelf](docs/benchmarks/muse/deepseek-v4.1-flash-1214/comparisons/compare_bookshelf.png)
+![Octagonal Timber Stool](docs/benchmarks/muse/gpt-6-luna/comparisons/compare_stool_octagon.png)
 
 ## Reproducing Benchmarks
 
