@@ -250,6 +250,9 @@ def check_cadquery_static(code: str, mode: str = "assembly", max_chars: int = 24
     math_attr_lines: list[int] = []
     has_periodic_spline = False
     non_ruled_loft_lines: list[int] = []
+    extrude_both_lines: list[int] = []
+    positive_cut_blind_lines: list[int] = []
+    bare_all_edges_fillet_lines: list[int] = []
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -276,6 +279,29 @@ def check_cadquery_static(code: str, mode: str = "assembly", max_chars: int = 24
                 for kw in node.keywords:
                     if kw.arg == "ruled" and isinstance(kw.value, ast.Constant) and kw.value.value is False:
                         non_ruled_loft_lines.append(ln)
+            elif call_name == "extrude":
+                for kw in node.keywords:
+                    if kw.arg == "both" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                        extrude_both_lines.append(ln)
+            elif call_name == "cutBlind":
+                arg = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "until"), None)
+                if arg is not None and not (isinstance(arg, ast.Constant) and isinstance(arg.value, str)):
+                    is_neg = (
+                        (isinstance(arg, ast.UnaryOp) and isinstance(arg.op, ast.USub))
+                        or (isinstance(arg, ast.Constant) and isinstance(arg.value, (int, float)) and not isinstance(arg.value, bool) and float(arg.value) <= 0.0)
+                    )
+                    if not is_neg:
+                        positive_cut_blind_lines.append(ln)
+            elif call_name == "fillet":
+                if (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Call)
+                    and isinstance(node.func.value.func, ast.Attribute)
+                    and node.func.value.func.attr == "edges"
+                    and not node.func.value.args
+                    and not node.func.value.keywords
+                ):
+                    bare_all_edges_fillet_lines.append(ln)
             elif call_name == "BRepOffsetAPI_ThruSections":
                 if (
                     len(node.args) >= 2
@@ -387,6 +413,48 @@ def check_cadquery_static(code: str, mode: str = "assembly", max_chars: int = 24
                 f"{sorted(set(non_ruled_loft_lines))[:5]}; in OCCT this produces closed periodic BSpline "
                 "shells prone to overshoot and dropped HLR silhouettes. Use `revolve(360)` for axisymmetric "
                 "shells or ruled `BRepOffsetAPI_ThruSections(False, True, 1e-6)` / `ruled=True`."
+            ),
+        )
+
+    if extrude_both_lines:
+        _add_issue(
+            issues,
+            errors,
+            warnings,
+            sev="warn",
+            code="EXTRUDE_BOTH_SPLIT",
+            fix=(
+                f"`.extrude(d, both=True)` at line(s) {sorted(set(extrude_both_lines))[:5]} extrudes `2*d` total "
+                "AND creates an unmergeable mid-plane seam splitting side/cylindrical faces into two (e.g., 1 hole "
+                "becomes 2 cylindrical faces and 3 circular edges). Offset the workplane and extrude one-way, or use `.hole()`."
+            ),
+        )
+
+    if positive_cut_blind_lines:
+        _add_issue(
+            issues,
+            errors,
+            warnings,
+            sev="warn",
+            code="POSITIVE_CUT_BLIND",
+            fix=(
+                f"`.cutBlind(<positive>)` at line(s) {sorted(set(positive_cut_blind_lines))[:5]} cuts along the "
+                "workplane's +normal (outward into empty air on `.faces(...).workplane()`, silently leaving the "
+                "solid uncut). Pass a negative distance `.cutBlind(-d)` to cut into the body, or use explicit 3D `.cut(cutter)`."
+            ),
+        )
+
+    if bare_all_edges_fillet_lines:
+        _add_issue(
+            issues,
+            errors,
+            warnings,
+            sev="warn",
+            code="BARE_ALL_EDGES_FILLET",
+            fix=(
+                f"Unfiltered `.edges().fillet(...)` at line(s) {sorted(set(bare_all_edges_fillet_lines))[:5]} rounds "
+                "ALL 3D edges (e.g. 12 edges on a box). For a rounded 2D profile or extruded vertical corners, "
+                "filter edges with `.edges('|Z').fillet(r)` (or fillet the 2D sketch) unless all 3D edges were explicitly requested."
             ),
         )
 

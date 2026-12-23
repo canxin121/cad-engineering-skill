@@ -1075,6 +1075,87 @@ class CadKitStandaloneCliTest(TestCase):
         )
         self.assertEqual(unrelated, [])
 
+        missed_hole_call = cq_probe._check_unused_bore_params(
+            "import cadquery as cq\nresult = cq.Workplane('XY').box(10, 10, 2).hole(2)\n",
+            {"surfaces": {"PLANE": 6}},
+        )
+        self.assertEqual(len(missed_hole_call), 1)
+        self.assertEqual(missed_hole_call[0]["code"], "UNUSED_BORE_PARAMETER")
+        self.assertEqual(missed_hole_call[0]["targets"], ["hole()"])
+
+    def test_extrude_both_split_static_warning(self):
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        from static_checks import check_cadquery_static
+
+        split_code = (
+            "import cadquery as cq\n"
+            "result = cq.Workplane('XY').circle(5).extrude(10, both=True)\n"
+        )
+        split_res = check_cadquery_static(split_code, mode="single")
+        self.assertTrue(split_res["ok"])  # warn, not error
+        self.assertIn("EXTRUDE_BOTH_SPLIT", [it["code"] for it in split_res["issues"]])
+
+        clean_code = (
+            "import cadquery as cq\n"
+            "result = cq.Workplane('XY').workplane(offset=-5).circle(5).extrude(10)\n"
+        )
+        clean_res = check_cadquery_static(clean_code, mode="single")
+        self.assertTrue(clean_res["ok"])
+        self.assertNotIn("EXTRUDE_BOTH_SPLIT", [it["code"] for it in clean_res["issues"]])
+
+    def test_positive_cut_blind_static_warning(self):
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        from static_checks import check_cadquery_static
+
+        bad_lit = (
+            "import cadquery as cq\n"
+            "result = cq.Workplane('XY').box(10, 10, 10).faces('>Z').workplane().rect(4, 4).cutBlind(3)\n"
+        )
+        res_lit = check_cadquery_static(bad_lit, mode="single")
+        self.assertTrue(res_lit["ok"])
+        self.assertIn("POSITIVE_CUT_BLIND", [it["code"] for it in res_lit["issues"]])
+
+        bad_var = (
+            "import cadquery as cq\n"
+            "d = 3.0\n"
+            "result = cq.Workplane('XY').box(10, 10, 10).faces('>Z').workplane().rect(4, 4).cutBlind(d)\n"
+        )
+        self.assertIn("POSITIVE_CUT_BLIND", [it["code"] for it in check_cadquery_static(bad_var, mode="single")["issues"]])
+
+        good_neg = (
+            "import cadquery as cq\n"
+            "d = 3.0\n"
+            "result = cq.Workplane('XY').box(10, 10, 10).faces('>Z').workplane().rect(4, 4).cutBlind(-d)\n"
+        )
+        self.assertNotIn("POSITIVE_CUT_BLIND", [it["code"] for it in check_cadquery_static(good_neg, mode="single")["issues"]])
+
+        good_str = (
+            "import cadquery as cq\n"
+            "result = cq.Workplane('XY').box(10, 10, 10).faces('>Z').workplane().rect(4, 4).cutBlind('last')\n"
+        )
+        self.assertNotIn("POSITIVE_CUT_BLIND", [it["code"] for it in check_cadquery_static(good_str, mode="single")["issues"]])
+
+    def test_bare_all_edges_fillet_static_warning(self):
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        from static_checks import check_cadquery_static
+
+        bare = (
+            "import cadquery as cq\n"
+            "result = cq.Workplane('XY').box(10, 10, 2).edges().fillet(0.5)\n"
+        )
+        res = check_cadquery_static(bare, mode="single")
+        self.assertTrue(res["ok"])
+        self.assertIn("BARE_ALL_EDGES_FILLET", [it["code"] for it in res["issues"]])
+
+        filtered = (
+            "import cadquery as cq\n"
+            "result = cq.Workplane('XY').box(10, 10, 2).edges('|Z').fillet(0.5)\n"
+        )
+        self.assertNotIn("BARE_ALL_EDGES_FILLET", [it["code"] for it in check_cadquery_static(filtered, mode="single")["issues"]])
+
     def test_non_ruled_periodic_loft_static_check(self):
         if str(SCRIPTS_DIR) not in sys.path:
             sys.path.insert(0, str(SCRIPTS_DIR))
@@ -1101,3 +1182,44 @@ class CadKitStandaloneCliTest(TestCase):
             "result = cq.Solid.makeLoft([], ruled=False)\n"
         )
         self.assertTrue(check_cadquery_static(good_non_periodic, mode="single")["ok"])
+
+    def test_cq_probe_single_mode_telemetry_and_multi_solid_guard(self):
+        cq_py = ROOT / "vendor" / "CADTestBench" / ".venv" / "bin" / "python"
+        if not cq_py.is_file():
+            self.skipTest("Local CadQuery test interpreter not available")
+        if str(SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(SCRIPTS_DIR))
+        import cq_probe
+
+        with tempfile.TemporaryDirectory() as td:
+            unit_part = Path(td) / "unit_part.py"
+            unit_part.write_text(
+                "import cadquery as cq\n"
+                "result = cq.Workplane('XY').box(0.75, 0.30, 0.15).faces('>Z').workplane().hole(0.10)\n",
+                encoding="utf-8",
+            )
+            res = cq_probe.probe_cadquery(unit_part, mode="single", python_bin=str(cq_py))
+            self.assertTrue(res["pass_preflight"], res)
+            self.assertEqual(res["actionable_fixes"], [])
+            dyn = res["dynamic"]
+            self.assertEqual(dyn["solid_count"], 1)
+            self.assertGreater(dyn["volume"], 0.03)
+            self.assertEqual(dyn["surfaces"].get("CYLINDER"), 1)
+            self.assertIn([0.05, 1], dyn.get("cyl_radii", []))
+
+            two_solids = Path(td) / "two_solids.py"
+            two_solids.write_text(
+                "import cadquery as cq\n"
+                "a = cq.Workplane('XY').box(1.0, 1.0, 1.0)\n"
+                "b = cq.Workplane('XY').box(1.0, 1.0, 1.0).translate((2.0, 0.0, 0.0))\n"
+                "result = a.add(b)\n",
+                encoding="utf-8",
+            )
+            res2 = cq_probe.probe_cadquery(two_solids, mode="single", python_bin=str(cq_py))
+            self.assertFalse(res2["pass_preflight"], res2)
+            self.assertIn("SINGLE_PART_MULTI_SOLID", [it["code"] for it in res2["actionable_fixes"]])
+            res2_ok = cq_probe.probe_cadquery(
+                two_solids, mode="single", expected_solids=2, python_bin=str(cq_py)
+            )
+            self.assertTrue(res2_ok["pass_preflight"], res2_ok)
+

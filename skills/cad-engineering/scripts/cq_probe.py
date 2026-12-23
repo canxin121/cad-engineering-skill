@@ -83,6 +83,11 @@ def r4(v):
     return round(float(v), 4)
 
 
+def r_adapt(v):
+    fv = float(v)
+    return round(fv, 6) if 0.0 < abs(fv) < 10.0 else round(fv, 4)
+
+
 def extract_named_solids(obj):
     if isinstance(obj, cq.Assembly):
         named = []
@@ -393,6 +398,16 @@ if isinstance(raw, cq.Assembly):
         "targets": [var_name],
         "fix": "Convert Assembly to Compound before exporting: result = assy.toCompound()",
     })
+elif mode == "single" and not isinstance(raw, cq.Workplane):
+    issues.append({
+        "sev": "warn",
+        "code": "SINGLE_MODE_RAW_SHAPE",
+        "targets": [var_name],
+        "fix": (
+            f"Single-part export `{var_name}` is raw `{type(raw).__name__}` instead of `cq.Workplane`; "
+            "wrap via `cq.Workplane('XY').newObject([shape])` so downstream callers expecting a Workplane (`.val()`) work cleanly."
+        ),
+    })
 
 set_phase("occt_check")
 compound, named_solids = extract_named_solids(raw)
@@ -408,6 +423,11 @@ if compound is None or not solids:
     sys.exit(0)
 
 bb = compound.BoundingBox()
+global_max_dim = max(float(bb.xlen), float(bb.ylen), float(bb.zlen))
+is_small_unit_scale = global_max_dim < 10.0
+min_valid_vol = 1e-12 if is_small_unit_scale else 1e-9
+sliver_dim_thresh = global_max_dim * 1e-4 if is_small_unit_scale else 0.5
+sliver_vol_thresh = (global_max_dim ** 3) * 1e-9 if is_small_unit_scale else 1e-3
 occt_valid = True
 
 solid_summaries = []
@@ -439,7 +459,7 @@ for idx, (sname, s) in enumerate(named_solids):
     total_non_manifold_edges += s_nm
 
     is_flagged = False
-    if not s_valid or vol <= 1e-9:
+    if not s_valid or vol <= min_valid_vol:
         invalid_solids.append(sname)
         reasons = diagnose_invalid_solid(s)
         if reasons:
@@ -471,7 +491,7 @@ for idx, (sname, s) in enumerate(named_solids):
 
     dims = sorted([sbb.xlen, sbb.ylen, sbb.zlen])
     min_dim = dims[0]
-    if min_dim < 0.5 or vol < 1e-3:
+    if min_dim < sliver_dim_thresh or vol < sliver_vol_thresh:
         sliver_solids.append(sname)
         is_flagged = True
 
@@ -502,7 +522,7 @@ for idx, (sname, s) in enumerate(named_solids):
         "min_thickness": r4(min_dim),
         "zmin": r4(sbb.zmin),
         "zmax": r4(sbb.zmax),
-        "valid": s_valid and vol > 1e-9,
+        "valid": s_valid and vol > min_valid_vol,
         "closed": s_closed,
         "open_edges": s_open,
         "non_manifold_edges": s_nm,
@@ -942,13 +962,16 @@ surfaces = Counter()
 cyl_radii = Counter()
 all_faces = compound.Faces()
 total_faces = len(all_faces)
+total_edges = len(compound.Edges())
+total_vertices = len(compound.Vertices())
+rad_digits = 4 if is_small_unit_scale else 2
 for f in all_faces:
     gtype = f.geomType()
     surfaces[gtype] += 1
     if gtype == "CYLINDER":
         try:
             rad = float(BRepAdaptor_Surface(f.wrapped).Cylinder().Radius())
-            cyl_radii[round(rad, 2)] += 1
+            cyl_radii[round(rad, rad_digits)] += 1
         except Exception:
             pass
 cylinder_radius_histogram = [[r, c] for r, c in sorted(cyl_radii.items())]
@@ -1022,6 +1045,18 @@ if sliver_solids:
         "code": "THIN_OR_SLIVER_SOLID",
         "targets": sliver_solids[:8],
         "fix": f"Thin/sliver solid(s) detected (min_dim < 0.5 mm or vol < 1e-3 mm^3): {sliver_solids[:8]}.",
+    })
+if mode == "single" and expected_solids is None and n_solids > 1:
+    issues.append({
+        "sev": "err",
+        "code": "SINGLE_PART_MULTI_SOLID",
+        "targets": names[:8],
+        "fix": (
+            f"Single-part mode produced {n_solids} separate solids instead of 1 fused solid; "
+            "check whether a cutout sliced the body apart or two features only meet on a 1D edge/tangent "
+            "(sketch a unified 2D cross-section or fix placement/overlap of the stated features and call "
+            ".union(..., clean=True)—never fabricate an unrequested bridge solid)."
+        ),
     })
 if mode == "assembly" and n_solids == 1:
     issues.append({
@@ -1215,7 +1250,8 @@ else:
 
         if full:
             try:
-                cq.exporters.export(compound, stl_target, exportType="STL", tolerance=0.5, angularTolerance=0.5)
+                stl_tol = 0.5 if not is_small_unit_scale else max(1e-4, global_max_dim * 1e-3)
+                cq.exporters.export(compound, stl_target, exportType="STL", tolerance=stl_tol, angularTolerance=0.5)
                 export_smoke["stl_ok"] = Path(stl_target).is_file() and Path(stl_target).stat().st_size > 0
             except Exception as exc:
                 export_smoke["stl_error"] = f"{type(exc).__name__}: {exc}"
@@ -1571,10 +1607,13 @@ out = {
     "export_var": var_name,
     "result_type": type(raw).__name__,
     "solid_count": n_solids,
-    "bbox_mm": [r4(bb.xlen), r4(bb.ylen), r4(bb.zlen)],
+    "bbox_mm": [r_adapt(bb.xlen), r_adapt(bb.ylen), r_adapt(bb.zlen)],
     "obb_mm": obb_mm,
-    "total_volume": r4(total_vol),
-    "com_mm": com,
+    "total_volume": r_adapt(total_vol),
+    "faces": total_faces,
+    "edges": total_edges,
+    "vertices": total_vertices,
+    "com_mm": [r_adapt(v / total_vol) for v in weighted_com] if total_vol > 1e-12 else [0.0, 0.0, 0.0],
     "occt": occt_out,
 }
 
@@ -1643,6 +1682,12 @@ def _check_unused_bore_params(code: str, dyn: dict[str, Any]) -> list[dict[str, 
     except SyntaxError:
         return []
     declared: list[str] = []
+    has_hole_call = any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in ("hole", "cboreHole", "cskHole")
+        for node in ast.walk(tree)
+    )
     for node in tree.body:
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
             val = node.value.value
@@ -1650,17 +1695,18 @@ def _check_unused_bore_params(code: str, dyn: dict[str, Any]) -> list[dict[str, 
                 for tgt in node.targets:
                     if isinstance(tgt, ast.Name) and _BORE_PARAM_RE.match(tgt.id):
                         declared.append(tgt.id)
-    if not declared:
+    if not declared and not has_hole_call:
         return []
+    targets = declared or ["hole()"]
     return [
         {
             "sev": "err",
             "code": "UNUSED_BORE_PARAMETER",
-            "targets": declared,
+            "targets": targets,
             "fix": (
-                f"Declared fastener/bore parameter(s) {', '.join(declared)} but the built B-Rep contains zero "
-                "cylindrical faces. Drill the specified coaxial bores across every mating joint (build all solids "
-                "first, define each shared bore once spanning both mating solids, and cut every intersecting solid)."
+                f"Declared fastener/bore feature(s) {', '.join(targets)} but the built B-Rep contains zero "
+                "cylindrical faces. Verify hole placement, through-wall normal, and depth so bores intersect the solid "
+                "(on multi-part joints, define each shared bore once spanning both mating solids and cut every intersecting solid)."
             ),
         }
     ]
@@ -1945,6 +1991,15 @@ def probe_cadquery(
                 True if export_smoke.get("skipped") else export_smoke.get("step_reimport_ok", True)
             ),
         }
+        if mode == "single":
+            min_dyn["volume"] = dyn.get("total_volume")
+            min_dyn["faces"] = dyn.get("faces")
+            min_dyn["edges"] = dyn.get("edges")
+            min_dyn["vertices"] = dyn.get("vertices")
+            if dyn.get("surfaces"):
+                min_dyn["surfaces"] = dyn["surfaces"]
+            if dyn.get("cylinder_radius_histogram"):
+                min_dyn["cyl_radii"] = dyn["cylinder_radius_histogram"]
         if mode == "assembly":
             assy = dyn.get("assembly") or {}
             min_dyn["connected_components"] = assy.get("connected_components")
