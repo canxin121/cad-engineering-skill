@@ -32,9 +32,14 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from experiments.run_muse_model import TASKS_META_PATH, candidate_attempt_dirs
 
-CQ_PY = "/tmp/cq-venv/bin/python"
-CODEX_BIN = "/usr/local/bin/codex"
-CLAUDE_BIN = shutil.which("claude") or "/home/canxin/.local/bin/claude"
+_VENDOR_CQ_PY = REPO / "vendor" / "CADTestBench" / ".venv" / "bin" / "python"
+CQ_PY = (
+    "/tmp/cq-venv/bin/python"
+    if Path("/tmp/cq-venv/bin/python").is_file()
+    else (str(_VENDOR_CQ_PY) if _VENDOR_CQ_PY.is_file() else "/tmp/cq-venv/bin/python")
+)
+CODEX_BIN = shutil.which("codex") or str(Path.home() / ".local" / "bin" / "codex")
+CLAUDE_BIN = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
 CASES_DIR = REPO / "data" / "benchmarks" / "muse" / "cases"
 FOURVIEW_SCRIPT = REPO / "scripts" / "render_4view_drawing.py"
 VTK_SCRIPT = REPO / "scripts" / "render_vtk_cad.py"
@@ -568,6 +573,7 @@ def run_codex_vlm_judge(
     schema_path: Path,
     empty_dir: Path,
     timeout_s: int = 240,
+    service_tier: str | None = None,
 ) -> dict:
     cand_png = Path(s12["candidate_visual_png"]) if s12.get("candidate_visual_png") else None
     ref_png = Path(s12["reference_visual_png"])
@@ -609,21 +615,27 @@ def run_codex_vlm_judge(
                     f'model_reasoning_effort="{reasoning_effort}"',
                     "-c",
                     "rmcp_client=false",
-                    "--dangerously-bypass-approvals-and-sandbox",
-                    "--skip-git-repo-check",
-                    "--ephemeral",
-                    "-C",
-                    str(empty_dir),
-                    "-i",
-                    str(ref_png),
-                    "-i",
-                    str(cand_png),
-                    "--output-schema",
-                    str(schema_path),
-                    "-o",
-                    str(out_path),
-                    "-",
                 ]
+                if service_tier:
+                    cmd.extend(["-c", f'service_tier="{service_tier}"'])
+                cmd.extend(
+                    [
+                        "--dangerously-bypass-approvals-and-sandbox",
+                        "--skip-git-repo-check",
+                        "--ephemeral",
+                        "-C",
+                        str(empty_dir),
+                        "-i",
+                        str(ref_png),
+                        "-i",
+                        str(cand_png),
+                        "--output-schema",
+                        str(schema_path),
+                        "-o",
+                        str(out_path),
+                        "-",
+                    ]
+                )
                 try:
                     proc = subprocess.run(
                         cmd, input=prompt, capture_output=True, text=True, timeout=timeout_s, check=False
@@ -732,6 +744,7 @@ def evaluate_model(
     only_tasks: set[str] | None = None,
     judge_runner: str = "codex",
     judge_api_model: str | None = None,
+    service_tier: str | None = None,
 ) -> dict:
     model_dir = REPO / "results" / "muse" / model
     tasks = [m for m in json.loads(TASKS_META_PATH.read_text(encoding="utf-8")) if not only_tasks or m["task_id"] in only_tasks]
@@ -819,6 +832,7 @@ def evaluate_model(
                 codex_sem=codex_sem,
                 schema_path=schema_path,
                 empty_dir=empty_dir,
+                service_tier=service_tier,
             )
         rec_out = {"task_id": tid, "arm": arm, "stage12": s12, "stage3": s3}
         out_f.write_text(json.dumps(rec_out, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -862,6 +876,7 @@ def main() -> None:
     ap.add_argument("--judge-runner", choices=["codex", "claude"], default="codex")
     ap.add_argument("--judge-api-model", default=None)
     ap.add_argument("--provider", default="local")
+    ap.add_argument("--service-tier", default=None)
     ap.add_argument("--workers", type=int, default=10, help="Max concurrent VLM judge processes (<= 10).")
     ap.add_argument("--stage12-workers", type=int, default=24)
     ap.add_argument("--reasoning-effort", default="high")
@@ -886,6 +901,7 @@ def main() -> None:
             only_tasks=only,
             judge_runner=args.judge_runner,
             judge_api_model=args.judge_api_model,
+            service_tier=args.service_tier,
         )
         print(json.dumps(s, indent=2), flush=True)
 

@@ -8,7 +8,7 @@
 
 Self-contained, zero-dependency **CAD engineering skill** (`skills/cad-engineering/`) for coding agents, paired with a deterministic OCCT geometry & physics verification CLI (`cad_kit.py`).
 
-- **Drop-in Pure-General Agent Skill**: Unified, benchmark-agnostic `SKILL.md` (`12.0 KB`) + pure-general static/OCCT verifier (`cad_kit.py`, scale-adaptive from unit/meter parts to mm-scale multi-body assemblies) + on-demand references; requires only Python stdlib and the host CAD kernel.
+- **Drop-in Pure-General Agent Skill**: Unified, benchmark-agnostic `SKILL.md` (`13.5 KB`) + pure-general static/OCCT verifier (`cad_kit.py`, scale-adaptive from unit/meter parts to mm-scale multi-body assemblies) + on-demand references; requires only Python stdlib and the host CAD kernel.
 - **Deterministic OCCT Verification CLI**: Checks watertightness, manifoldness, pairwise interpenetration (`<= 1%`), disconnected components, single-part topology (`faces`/`edges`/`vertices`/`surfaces`/`cyl_radii`), coaxial mating holes, anti-tipping stability, CadQuery kernel pitfalls (`.extrude(d, both=True)`, `.cutBlind(+d)`, unfiltered `.edges().fillet()`), and STEP round-trip validity, with optional `--render-views` visual self-audit.
 - **Proven Across Two Distinct Benchmarks**:
   - **[MUSE](https://dong7313.github.io/muse-benchmark/) (106 multi-part & single-part tasks, 3-stage funnel)**: **80.8% → 97.8%** (+17.0 pp) on `gpt-6-luna`, **77.7% → 96.4%** (+18.7 pp) on `deepseek-v4.1-flash-1214`, cutting latency by **56%–58%** and input tokens by **63%–74%**.

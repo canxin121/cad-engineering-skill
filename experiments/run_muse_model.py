@@ -30,9 +30,14 @@ REFS_DIR = MUSE_DATA / "refs"
 TASKS_META_PATH = MUSE_DATA / "tasks_meta.json"
 CAD_KIT = REPO / "skills" / "cad-engineering" / "scripts" / "cad_kit.py"
 VTK_RENDERER = REPO / "scripts" / "render_vtk_cad.py"
-CQ_PY = "/tmp/cq-venv/bin/python"
-CODEX_BIN = "/usr/local/bin/codex"
-CLAUDE_BIN = shutil.which("claude") or "/home/canxin/.local/bin/claude"
+_VENDOR_CQ_PY = REPO / "vendor" / "CADTestBench" / ".venv" / "bin" / "python"
+CQ_PY = (
+    "/tmp/cq-venv/bin/python"
+    if Path("/tmp/cq-venv/bin/python").is_file()
+    else (str(_VENDOR_CQ_PY) if _VENDOR_CQ_PY.is_file() else "/tmp/cq-venv/bin/python")
+)
+CODEX_BIN = shutil.which("codex") or str(Path.home() / ".local" / "bin" / "codex")
+CLAUDE_BIN = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
 
 
 def parse_tokens(events_path: Path) -> dict:
@@ -293,11 +298,15 @@ class MuseModelRunner:
         force_render: bool = False,
         runner: str = "codex",
         api_model: str | None = None,
+        provider: str | None = None,
+        service_tier: str | None = None,
         is_subset: bool = False,
     ) -> None:
         self.model = model
         self.runner = runner
         self.api_model = api_model or model
+        self.provider = provider
+        self.service_tier = service_tier
         self.is_subset = is_subset
         self.out_dir = out_dir
         self.comp_dir = out_dir / "comparisons"
@@ -352,13 +361,21 @@ class MuseModelRunner:
                 self.api_model,
                 "-c",
                 f'model_reasoning_effort="{self.reasoning_effort}"',
-                "--dangerously-bypass-approvals-and-sandbox",
-                "--skip-git-repo-check",
-                "--json",
-                "-C",
-                str(attempt_dir),
-                "-",
             ]
+            if self.provider:
+                cmd.extend(["-c", f'model_provider="{self.provider}"'])
+            if self.service_tier:
+                cmd.extend(["-c", f'service_tier="{self.service_tier}"'])
+            cmd.extend(
+                [
+                    "--dangerously-bypass-approvals-and-sandbox",
+                    "--skip-git-repo-check",
+                    "--json",
+                    "-C",
+                    str(attempt_dir),
+                    "-",
+                ]
+            )
 
         with self.codex_sem:
             t0 = time.monotonic()
@@ -470,6 +487,8 @@ class MuseModelRunner:
 
         arm_dir.mkdir(parents=True, exist_ok=True)
         prompt_text = (PROMPTS_DIR / tid / f"{arm}.txt").read_text(encoding="utf-8")
+        if CQ_PY != "/tmp/cq-venv/bin/python":
+            prompt_text = prompt_text.replace("/tmp/cq-venv/bin/python", CQ_PY)
         (arm_dir / "prompt.txt").write_text(prompt_text, encoding="utf-8")
 
         attempts = []
@@ -892,6 +911,8 @@ def main() -> None:
     ap.add_argument("--model", required=True, help="Model slug for results/muse/<model> (e.g. deepseek-v4.1-flash-1214)")
     ap.add_argument("--runner", choices=["codex", "claude"], default="codex", help="Agent CLI runner (codex or claude)")
     ap.add_argument("--api-model", default=None, help="Underlying API model ID if different from --model slug")
+    ap.add_argument("--provider", default=None, help="Optional Codex model_provider override (e.g. cx)")
+    ap.add_argument("--service-tier", default=None, help="Optional Codex service_tier override (e.g. fast)")
     ap.add_argument("--workers", type=int, default=10, help="Max concurrent agent processes (default: 10)")
     ap.add_argument("--max-attempts", type=int, default=3, help="Max fresh attempts per arm (default: 3)")
     ap.add_argument("--timeout", type=int, default=540, help="Per-attempt timeout in seconds (default: 540)")
@@ -930,6 +951,8 @@ def main() -> None:
         force_render=args.refresh_cards_only,
         runner=args.runner,
         api_model=args.api_model,
+        provider=args.provider,
+        service_tier=args.service_tier,
         is_subset=bool(args.tasks),
     )
     runner.run_all(tasks)
